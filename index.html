@@ -332,9 +332,14 @@
         import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
         import { getFirestore, doc, setDoc, updateDoc, collection, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
 
-        // --- SAMBUNGAN PANGKALAN DATA MASA NYATA (MULTI-USER CONCURRENT) ---
+        // --- KONFIGURASI PANGKALAN DATA MASA NYATA (MULTI-USER CONCURRENT) ---
+        // Jika dihoskan di GitHub Pages untuk ramai murid serentak, tampal objek firebaseConfig projek anda di bawah:
+        const MANUAL_FIREBASE_CONFIG = null;
+
         const appId = typeof __app_id !== 'undefined' ? __app_id : 'misi-siber-sk-t4';
-        const firebaseConfig = typeof __firebase_config !== 'undefined' ? JSON.parse(__firebase_config) : null;
+        const firebaseConfig = typeof __firebase_config !== 'undefined'
+            ? JSON.parse(__firebase_config)
+            : MANUAL_FIREBASE_CONFIG;
 
         let db = null;
         let auth = null;
@@ -342,14 +347,32 @@
         let studentDocId = null;
         let liveStudentRecords = [];
         let lastKnownReward = '';
+        let isOfflineFallback = false;
 
         // Jana ID sesi peranti unik supaya ratusan murid dari pelayar/makmal berbeza tidak menimpa data rakan
         const sessionInstanceId = crypto.randomUUID ? crypto.randomUUID().slice(0, 8) : Math.random().toString(36).slice(2, 10);
 
+        // Simpanan sandaran dalam memori sesi supaya Panel Guru sentiasa memaparkan rekod walaupun tanpa konfigurasi awan
+        const memoryRecordsMap = new Map();
+
+        function refreshRecordsUI() {
+            liveStudentRecords.sort((a, b) => (b.peratusNum || 0) - (a.peratusNum || 0) || (a.masaSaat || 9999) - (b.masaSaat || 9999));
+
+            const counterBadge = document.getElementById('online-counter-badge');
+            if (counterBadge) {
+                counterBadge.textContent = `● ${liveStudentRecords.length} Murid Direkodkan (${isOfflineFallback ? 'Mod Tempatan' : 'Live'})`;
+            }
+
+            updateClassFilterDropdown();
+            renderTeacherTable();
+        }
+
         async function initRealtimeDatabase() {
             const statusLabel = document.getElementById('sync-status-label');
             if (!firebaseConfig) {
-                statusLabel.textContent = 'Status Rekod: Mod Luar Talian (Konfigurasi awan tiada)';
+                isOfflineFallback = true;
+                statusLabel.textContent = 'Status Rekod: Mod Tempatan Aktif (Rekod disimpan dalam sesi ini) 🟡';
+                refreshRecordsUI();
                 return;
             }
             try {
@@ -365,11 +388,14 @@
                     currentUser = cred.user;
                 }
 
+                isOfflineFallback = false;
                 statusLabel.textContent = 'Status Rekod: Pangkalan Data Masa Nyata Aktif 🟢';
                 listenToAllStudents();
             } catch (err) {
                 console.error('Ralat pangkalan data:', err);
-                statusLabel.textContent = 'Status Rekod: Ralat sambungan pangkalan data';
+                isOfflineFallback = true;
+                statusLabel.textContent = 'Status Rekod: Mod Tempatan (Sandaran aktif) 🟡';
+                refreshRecordsUI();
             }
         }
 
@@ -393,15 +419,7 @@
                     }
                 });
 
-                liveStudentRecords.sort((a, b) => (b.peratusNum || 0) - (a.peratusNum || 0) || (a.masaSaat || 9999) - (b.masaSaat || 9999));
-
-                const counterBadge = document.getElementById('online-counter-badge');
-                if (counterBadge) {
-                    counterBadge.textContent = `● ${liveStudentRecords.length} Murid Direkodkan (Live)`;
-                }
-
-                updateClassFilterDropdown();
-                renderTeacherTable();
+                refreshRecordsUI();
             }, (error) => {
                 console.error('Ralat mendengar data masa nyata:', error);
             });
@@ -418,12 +436,33 @@
         }
 
         window.grantTeacherReward = async function(docId, rewardTitle) {
-            if (!db || !currentUser) return;
+            const rewardTime = new Date().toLocaleTimeString('ms-MY', { hour: '2-digit', minute: '2-digit' });
+
+            // Kemas kini terus dalam mod tempatan jika tiada pangkalan data awan
+            if (isOfflineFallback || !db || !currentUser) {
+                const rec = memoryRecordsMap.get(docId);
+                if (rec) {
+                    rec.reward = rewardTitle;
+                    rec.rewardTime = rewardTime;
+                    liveStudentRecords = Array.from(memoryRecordsMap.values());
+                    refreshRecordsUI();
+
+                    if (studentDocId && docId === studentDocId) {
+                        const badgeEl = document.getElementById('hud-reward-badge');
+                        badgeEl.textContent = `🏅 ${rewardTitle}`;
+                        badgeEl.classList.remove('hidden');
+                    }
+                    SoundFX.success();
+                    showToast(`Anugerah "${rewardTitle}" telah diberikan kepada murid!`, 'success');
+                }
+                return;
+            }
+
             try {
                 const docRef = doc(db, 'artifacts', appId, 'public', 'data', 'rekod_pelajar_sk4', docId);
                 await updateDoc(docRef, {
                     reward: rewardTitle,
-                    rewardTime: new Date().toLocaleTimeString('ms-MY', { hour: '2-digit', minute: '2-digit' })
+                    rewardTime: rewardTime
                 });
                 SoundFX.success();
                 showToast(`Anugerah "${rewardTitle}" telah dihantar kepada murid secara masa nyata!`, 'success');
@@ -663,7 +702,15 @@
                 ? Math.round((Date.now() - state.student.startTime) / 1000)
                 : 0;
 
+            if (!studentDocId) {
+                const safeName = state.student.name.toLowerCase().replace(/[^a-z0-9]/g, '_');
+                const uidPrefix = currentUser ? currentUser.uid : 'local';
+                studentDocId = `${uidPrefix}_${sessionInstanceId}_${safeName}`;
+            }
+
+            const existingLocal = memoryRecordsMap.get(studentDocId) || {};
             const payload = {
+                id: studentDocId,
                 timestamp: new Date().toLocaleTimeString('ms-MY', { hour: '2-digit', minute: '2-digit', second: '2-digit' }),
                 nama: state.student.name,
                 kelas: state.student.className,
@@ -675,20 +722,25 @@
                 m3: state.completedMissions.m3_erd_keys ? 'Lulus' : '-',
                 m4: state.completedMissions.m4_normalisasi ? 'Lulus' : '-',
                 m5: state.completedMissions.m5_imk_ui ? 'Lulus' : '-',
-                masaSaat: elapsedSec
+                masaSaat: elapsedSec,
+                reward: existingLocal.reward || ''
             };
+
+            // Sentiasa kemas kini rekod dalam memori sesi supaya Panel Guru tidak pernah kosong
+            memoryRecordsMap.set(studentDocId, payload);
+            if (isOfflineFallback || !db || !currentUser) {
+                liveStudentRecords = Array.from(memoryRecordsMap.values());
+                refreshRecordsUI();
+            }
 
             const statusLabel = document.getElementById('sync-status-label');
             if (!db || !currentUser) {
-                if (isManual) showToast('Pangkalan data masa nyata sedang bersambung, cuba sebentar lagi.', 'warn');
+                statusLabel.textContent = `Status Rekod: Disimpan dalam Sesi (${payload.timestamp}) 🟡`;
+                if (isManual) showToast('Rekod kemajuan dikemas kini dalam Panel Guru (Mod Tempatan).', 'info');
                 return;
             }
 
             try {
-                if (!studentDocId) {
-                    const safeName = state.student.name.toLowerCase().replace(/[^a-z0-9]/g, '_');
-                    studentDocId = `${currentUser.uid}_${sessionInstanceId}_${safeName}`;
-                }
                 const docRef = doc(db, 'artifacts', appId, 'public', 'data', 'rekod_pelajar_sk4', studentDocId);
                 await setDoc(docRef, payload, { merge: true });
 
@@ -698,9 +750,9 @@
                 }
             } catch (err) {
                 console.error('Ralat simpan rekod:', err);
-                statusLabel.textContent = 'Status Rekod: Gagal segerak masa nyata';
+                statusLabel.textContent = 'Status Rekod: Disimpan secara tempatan (Ralat awan)';
                 if (isManual) {
-                    showToast('Ralat semasa menyegerakkan rekod ke pangkalan data.', 'warn');
+                    showToast('Disimpan secara tempatan. Ralat sambungan awan.', 'warn');
                 }
             }
         }
