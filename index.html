@@ -711,100 +711,48 @@
                 missionKey: 'm3_erd_keys',
                 title: 'Terminal 2.2A: Arkitek Kunci Primer & Kunci Asing',
                 dskp: 'DSKP 2.2.2',
-                x: 16.5 * TILE_SIZE,
-                y: 4.5 * TILE_SIZE,
+                x: 11.5 * TILE_SIZE,
+                y: 8.5 * TILE_SIZE,
                 color: '#10b981',
                 reqItems: ['kad_pk'],
-                reqText: 'Dapatkan Modul Kunci Primer di utara Zon 2.'
+                reqText: 'Kumpul Modul Kunci Primer di Zon 2 dahulu.'
             },
             {
                 id: 'term_m4',
                 missionKey: 'm4_normalisasi',
-                title: 'Terminal 2.2B: Reaktor Penormalan Pangkalan Data (3NF)',
+                title: 'Terminal 2.2B: Enjin Penormalan 3NF',
                 dskp: 'DSKP 2.2.6',
                 x: 16.5 * TILE_SIZE,
-                y: 10.5 * TILE_SIZE,
+                y: 8.5 * TILE_SIZE,
                 color: '#10b981',
                 reqItems: ['kad_3nf'],
                 reqMission: 'm3_erd_keys',
-                reqText: 'Perlukan Modul Penormalan 3NF & selesai Terminal 2.2A.'
+                reqText: 'Kumpul Modul Penormalan 3NF & lengkapkan Terminal 2.2A.'
             },
             {
                 id: 'term_m5',
                 missionKey: 'm5_imk_ui',
                 title: 'Terminal 3.2: Studio Prototaip Interaksi Manusia-Komputer',
-                dskp: 'DSKP 3.1.2 & 3.2.2',
+                dskp: 'DSKP 3.1.2',
                 x: 24.5 * TILE_SIZE,
-                y: 8.0 * TILE_SIZE,
+                y: 8.5 * TILE_SIZE,
                 color: '#a855f7',
                 reqItems: ['teras_imk'],
-                reqText: 'Kumpul Teras Prototaip UI di utara Zon 3.'
+                reqText: 'Kumpul Teras Prototaip UI di Zon 3 dahulu.'
             }
         ];
 
-        // --- FUNGSI HANTAR DATA KE PANGKALAN DATA MASA NYATA ---
-        async function syncProgressToTeacher(isManual = false) {
-            const completedCount = Object.values(state.completedMissions).filter(Boolean).length;
-            const totalMissions = Object.keys(state.completedMissions).length;
-            const pct = Math.round((completedCount / totalMissions) * 100);
-            const elapsedSec = state.student.startTime
-                ? Math.round((Date.now() - state.student.startTime) / 1000)
-                : 0;
+        // --- ENJIN KANVAS & KAMERA ---
+        const canvas = document.getElementById('game-canvas');
+        const ctx = canvas.getContext('2d');
+        const camera = { x: 0, y: 0 };
 
-            if (!studentDocId) {
-                const safeName = state.student.name.toLowerCase().replace(/[^a-z0-9]/g, '_');
-                const uidPrefix = currentUser ? currentUser.uid : 'local';
-                studentDocId = `${uidPrefix}_${sessionInstanceId}_${safeName}`;
-            }
-
-            const existingLocal = memoryRecordsMap.get(studentDocId) || {};
-            const payload = {
-                id: studentDocId,
-                timestamp: new Date().toLocaleTimeString('ms-MY', { hour: '2-digit', minute: '2-digit', second: '2-digit' }),
-                nama: state.student.name,
-                kelas: state.student.className,
-                peratus: pct + '%',
-                peratusNum: pct,
-                misiSelesai: `${completedCount}/${totalMissions}`,
-                m1: state.completedMissions.m1_strategi ? 'Lulus' : '-',
-                m2: state.completedMissions.m2_algoritma ? 'Lulus' : '-',
-                m3: state.completedMissions.m3_erd_keys ? 'Lulus' : '-',
-                m4: state.completedMissions.m4_normalisasi ? 'Lulus' : '-',
-                m5: state.completedMissions.m5_imk_ui ? 'Lulus' : '-',
-                masaSaat: elapsedSec,
-                reward: existingLocal.reward || ''
-            };
-
-            // Sentiasa kemas kini rekod dalam memori sesi supaya Panel Guru tidak pernah kosong
-            memoryRecordsMap.set(studentDocId, payload);
-            if (isOfflineFallback || !db || !currentUser) {
-                liveStudentRecords = Array.from(memoryRecordsMap.values());
-                refreshRecordsUI();
-            }
-
-            const statusLabel = document.getElementById('sync-status-label');
-            if (!db || !currentUser) {
-                statusLabel.textContent = `Status Rekod: Disimpan dalam Sesi (${payload.timestamp}) 🟡`;
-                if (isManual) showToast('Rekod kemajuan dikemas kini dalam Panel Guru (Mod Tempatan).', 'info');
-                return;
-            }
-
-            try {
-                const docRef = doc(db, 'artifacts', appId, 'public', 'data', 'rekod_pelajar_sk4', studentDocId);
-                await setDoc(docRef, payload, { merge: true });
-
-                statusLabel.textContent = `Status Rekod: Disegerakkan Masa Nyata (${payload.timestamp}) 🟢`;
-                if (isManual) {
-                    showToast('☁️ Rekod kemajuan berjaya disegerakkan secara masa nyata!', 'success');
-                }
-            } catch (err) {
-                console.error('Ralat simpan rekod:', err);
-                statusLabel.textContent = 'Status Rekod: Disimpan secara tempatan (Ralat awan)';
-                if (isManual) {
-                    showToast('Disimpan secara tempatan. Ralat sambungan awan.', 'warn');
-                }
-            }
+        function resizeCanvas() {
+            const parent = canvas.parentElement;
+            canvas.width = parent.clientWidth;
+            canvas.height = parent.clientHeight;
         }
+        window.addEventListener('resize', resizeCanvas);
 
         function showToast(msg, type = 'info') {
             const box = document.getElementById('toast-box');
@@ -814,14 +762,14 @@
                 success: 'bg-emerald-950/95 border-emerald-400 text-emerald-200',
                 warn: 'bg-amber-950/95 border-amber-400 text-amber-200'
             };
-            el.className = `px-4 py-2.5 rounded-xl border shadow-lg text-xs sm:text-sm font-semibold backdrop-blur-md transition-all duration-300 ${colors[type] || colors.info}`;
+            el.className = `px-4 py-2.5 rounded-xl border text-xs sm:text-sm font-medium shadow-xl backdrop-blur-md transition-all duration-300 ${colors[type] || colors.info}`;
             el.textContent = msg;
             box.appendChild(el);
             setTimeout(() => {
                 el.style.opacity = '0';
-                el.style.transform = 'translateY(-10px)';
+                el.style.transform = 'translateX(12px)';
                 setTimeout(() => el.remove(), 300);
-            }, 3200);
+            }, 3400);
         }
 
         function updateHUD() {
@@ -832,59 +780,110 @@
             document.getElementById('hud-xp-bar').style.width = `${pct}%`;
             document.getElementById('hud-xp-text').textContent = `${pct}%`;
 
-            const ranks = [
-                'Perantis Sistem (T1)',
-                'Penganalisis Algoritma (T2)',
-                'Jurutera Perisian (T3)',
-                'Pentadbir Pangkalan Data (T4)',
-                'Arkitek Sistem Kanan (T5)',
-                '👑 ARKITEK SIBER UTAMA'
-            ];
+            const ranks = ['Pelatih Siber', 'Juruteknik Algoritma', 'Penganalisis Data', 'Arkitek Pangkalan Data', 'Pakar IMK', 'ARKITEK SISTEM UTAMA'];
             document.getElementById('hud-rank').textContent = `${state.student.name} (${state.student.className}) • ${ranks[completedCount]}`;
 
             const invEl = document.getElementById('hud-inventory');
-            invEl.textContent = state.inventory.length === 0 ? 'Kosong' : `${state.inventory.length} Item Terkumpul`;
+            if (state.inventory.length === 0) {
+                invEl.textContent = 'Kosong';
+            } else {
+                const names = state.inventory.map(id => collectibles.find(c => c.id === id)?.icon || '').join(' ');
+                invEl.textContent = `${names} (${state.inventory.length}/6)`;
+            }
 
             const objEl = document.getElementById('hud-objective');
-            const cipCount = ['cip_data', 'cip_idea', 'cip_uji'].filter(id => state.inventory.includes(id)).length;
-
+            const z1Chips = collectibles.filter(c => c.zone === 1 && c.collected).length;
             if (!state.completedMissions.m1_strategi) {
-                objEl.textContent = cipCount < 3
-                    ? `Misi 1.1: Kumpul 3 Cip Strategi di Zon 1 (${cipCount}/3 terkumpul).`
-                    : `Misi 1.1: Aktifkan Terminal 1.1 (Utara-Timur Zon 1).`;
+                objEl.textContent = z1Chips < 3
+                    ? `Misi 1.1: Kumpul 3 Cip Strategi di Zon 1 (${z1Chips}/3 terkumpul).`
+                    : 'Misi 1.1: Aktifkan Terminal 1.1 (Biru) & jawab 14 soalan objektif.';
             } else if (!state.completedMissions.m2_algoritma) {
-                objEl.textContent = `Misi 1.2: Aktifkan Terminal 1.2 (Selatan-Timur Zon 1) untuk buka Zon 2.`;
+                objEl.textContent = 'Misi 1.2/1.5: Aktifkan Terminal 1.2 (Kuning) & jawab 14 soalan objektif untuk membuka Zon 2.';
             } else if (!state.completedMissions.m3_erd_keys) {
-                objEl.textContent = `Misi 2.2A: Masuk Zon 2, ambil Modul Kunci Primer & selesaikan Terminal 2.2A.`;
+                objEl.textContent = 'Misi 2.2A: Masuk ke Zon 2, ambil Modul Kunci Primer & aktifkan Terminal 2.2A.';
             } else if (!state.completedMissions.m4_normalisasi) {
-                objEl.textContent = `Misi 2.2B: Ambil Modul 3NF & selesaikan Terminal 2.2B untuk buka Zon 3.`;
+                objEl.textContent = 'Misi 2.2B: Ambil Modul Penormalan 3NF & aktifkan Terminal 2.2B untuk membuka Zon 3.';
             } else if (!state.completedMissions.m5_imk_ui) {
-                objEl.textContent = `Misi 3.2: Masuk Zon 3, ambil Teras UI & selesaikan Studio Prototaip IMK.`;
+                objEl.textContent = 'Misi 3.2: Masuk ke Zon 3, ambil Teras Prototaip UI & lengkapkan Studio IMK.';
             } else {
-                objEl.textContent = `TAHNIAH ${state.student.name.toUpperCase()}! Semua sistem SK Tingkatan 4 telah dipulihkan!`;
+                objEl.textContent = '🎉 SEMUA MISI SELESAI! Semua sistem pelayan beroperasi pada tahap optimum.';
             }
         }
 
-        function isWalkable(px, py, radius) {
-            const points = [
-                { x: px - radius * 0.75, y: py - radius * 0.75 },
-                { x: px + radius * 0.75, y: py - radius * 0.75 },
-                { x: px - radius * 0.75, y: py + radius * 0.75 },
-                { x: px + radius * 0.75, y: py + radius * 0.75 }
-            ];
-            for (const pt of points) {
-                const col = Math.floor(pt.x / TILE_SIZE);
-                const row = Math.floor(pt.y / TILE_SIZE);
-                if (row < 0 || row >= MAP_ROWS || col < 0 || col >= MAP_COLS) return false;
-                const tile = worldMap[row][col];
-                if (tile === 1) return false;
-                if (tile === 4 && !state.doorsOpen.zone2) return false;
-                if (tile === 5 && !state.doorsOpen.zone3) return false;
+        async function syncProgressToTeacher(isManual = false) {
+            const statusLabel = document.getElementById('sync-status-label');
+            const completedCount = Object.values(state.completedMissions).filter(Boolean).length;
+            const totalMissions = Object.keys(state.completedMissions).length;
+            const pctNum = Math.round((completedCount / totalMissions) * 100);
+            const elapsedSec = state.student.startTime
+                ? Math.max(1, Math.round((Date.now() - state.student.startTime) / 1000))
+                : 0;
+
+            const safeName = state.student.name.toLowerCase().replace(/[^a-z0-9]/g, '_');
+            const safeClass = state.student.className.toLowerCase().replace(/[^a-z0-9]/g, '_');
+            if (!studentDocId) {
+                studentDocId = `${safeClass}_${safeName}_${sessionInstanceId}`;
             }
+
+            const payload = {
+                id: studentDocId,
+                timestamp: new Date().toLocaleTimeString('ms-MY', { hour: '2-digit', minute: '2-digit', second: '2-digit' }),
+                nama: state.student.name,
+                kelas: state.student.className,
+                peratus: `${pctNum}%`,
+                peratusNum: pctNum,
+                misiSelesai: `${completedCount}/${totalMissions}`,
+                m1: state.completedMissions.m1_strategi ? 'Lulus' : '-',
+                m2: state.completedMissions.m2_algoritma ? 'Lulus' : '-',
+                m3: state.completedMissions.m3_erd_keys ? 'Lulus' : '-',
+                m4: state.completedMissions.m4_normalisasi ? 'Lulus' : '-',
+                m5: state.completedMissions.m5_imk_ui ? 'Lulus' : '-',
+                masaSaat: elapsedSec
+            };
+
+            const existingMem = memoryRecordsMap.get(studentDocId) || {};
+            memoryRecordsMap.set(studentDocId, { ...existingMem, ...payload });
+            if (isOfflineFallback || !db || !currentUser) {
+                liveStudentRecords = Array.from(memoryRecordsMap.values());
+                refreshRecordsUI();
+                if (isManual) showToast('Rekod dikemas kini dalam sesi tempatan.', 'info');
+                return;
+            }
+
+            try {
+                statusLabel.textContent = 'Status Rekod: Menyegerakkan ke awan... ⏳';
+                const docRef = doc(db, 'artifacts', appId, 'public', 'data', 'rekod_pelajar_sk4', studentDocId);
+                await setDoc(docRef, payload, { merge: true });
+                statusLabel.textContent = `Status Rekod: Disegerakkan (${payload.timestamp}) 🟢`;
+                if (isManual) showToast('Rekod berjaya disegerakkan ke pangkalan data guru!', 'success');
+            } catch (err) {
+                console.error('Ralat menyegerakkan data:', err);
+                statusLabel.textContent = 'Status Rekod: Ralat sambungan awan (Disimpan tempatan) 🟡';
+                if (isManual) showToast('Gagal menyegerak ke awan. Rekod disimpan secara tempatan.', 'warn');
+            }
+        }
+
+        function isTileWalkable(col, row) {
+            if (row < 0 || row >= MAP_ROWS || col < 0 || col >= MAP_COLS) return false;
+            const tile = worldMap[row][col];
+            if (tile === 1) return false;
+            if (tile === 4 && !state.doorsOpen.zone2) return false;
+            if (tile === 5 && !state.doorsOpen.zone3) return false;
             return true;
         }
 
-        function update(dt) {
+        function canMoveTo(nx, ny) {
+            const r = state.player.radius - 3;
+            const corners = [
+                [nx - r, ny - r],
+                [nx + r, ny - r],
+                [nx - r, ny + r],
+                [nx + r, ny + r]
+            ];
+            return corners.every(([cx, cy]) => isTileWalkable(Math.floor(cx / TILE_SIZE), Math.floor(cy / TILE_SIZE)));
+        }
+
+        function updateGame(dt) {
             if (state.modalOpen) return;
 
             let dx = 0;
@@ -899,81 +898,66 @@
                 dx /= len;
                 dy /= len;
 
-                if (Math.abs(dx) > Math.abs(dy)) {
-                    state.player.facing = dx > 0 ? 'right' : 'left';
-                } else {
-                    state.player.facing = dy > 0 ? 'down' : 'up';
-                }
+                if (Math.abs(dx) > Math.abs(dy)) state.player.facing = dx > 0 ? 'right' : 'left';
+                else state.player.facing = dy > 0 ? 'down' : 'up';
 
                 const nextX = state.player.x + dx * state.player.speed * dt;
                 const nextY = state.player.y + dy * state.player.speed * dt;
 
-                if (isWalkable(nextX, state.player.y, state.player.radius)) state.player.x = nextX;
-                if (isWalkable(state.player.x, nextY, state.player.radius)) state.player.y = nextY;
+                if (canMoveTo(nextX, state.player.y)) state.player.x = nextX;
+                if (canMoveTo(state.player.x, nextY)) state.player.y = nextY;
                 state.player.stepTimer += dt * 10;
+            } else {
+                state.player.stepTimer = 0;
             }
 
-            for (const item of collectibles) {
+            collectibles.forEach(item => {
                 if (!item.collected) {
                     const dist = Math.hypot(state.player.x - item.x, state.player.y - item.y);
                     if (dist < state.player.radius + 18) {
                         item.collected = true;
                         state.inventory.push(item.id);
                         SoundFX.pickup();
-                        showToast(`Item Diperoleh: ${item.icon} ${item.name}`, 'success');
+                        showToast(`Item Diperoleh: ${item.icon} ${item.name}`, 'info');
                         updateHUD();
                     }
                 }
-            }
+            });
 
-            let nearest = null;
-            let minDist = 64;
-            for (const term of terminals) {
-                const dist = Math.hypot(state.player.x - term.x, state.player.y - term.y);
-                if (dist < minDist) {
-                    minDist = dist;
-                    nearest = term;
+            let nearestTerm = null;
+            let minDist = 66;
+            terminals.forEach(term => {
+                const d = Math.hypot(state.player.x - term.x, state.player.y - term.y);
+                if (d < minDist) {
+                    minDist = d;
+                    nearestTerm = term;
                 }
-            }
+            });
 
-            state.activeInteractable = nearest;
+            state.activeInteractable = nearestTerm;
             const promptEl = document.getElementById('interact-prompt');
-            const textEl = document.getElementById('interact-text');
-
-            if (nearest) {
+            if (nearestTerm) {
                 promptEl.classList.remove('hidden');
-                const isDone = state.completedMissions[nearest.missionKey];
-                textEl.textContent = isDone
-                    ? `Semak Semula ${nearest.dskp} (Selesai ✓)`
-                    : `Aktifkan ${nearest.dskp} [E]`;
+                const done = state.completedMissions[nearestTerm.missionKey];
+                document.getElementById('interact-text').textContent = done
+                    ? `Semak Semula ${nearestTerm.dskp} [E]`
+                    : `Aktifkan ${nearestTerm.dskp} [E]`;
             } else {
                 promptEl.classList.add('hidden');
             }
-        }
-
-        const canvas = document.getElementById('game-canvas');
-        const ctx = canvas.getContext('2d');
-
-        function resizeCanvas() {
-            const parent = canvas.parentElement;
-            canvas.width = parent.clientWidth;
-            canvas.height = parent.clientHeight;
-        }
-        window.addEventListener('resize', resizeCanvas);
-
-        function drawWorld(time) {
-            ctx.clearRect(0, 0, canvas.width, canvas.height);
 
             const worldW = MAP_COLS * TILE_SIZE;
             const worldH = MAP_ROWS * TILE_SIZE;
-            let camX = state.player.x - canvas.width / 2;
-            let camY = state.player.y - canvas.height / 2;
+            camera.x = Math.max(0, Math.min(worldW - canvas.width, state.player.x - canvas.width / 2));
+            camera.y = Math.max(0, Math.min(worldH - canvas.height, state.player.y - canvas.height / 2));
+            if (worldW < canvas.width) camera.x = -(canvas.width - worldW) / 2;
+            if (worldH < canvas.height) camera.y = -(canvas.height - worldH) / 2;
+        }
 
-            camX = worldW > canvas.width ? Math.max(0, Math.min(camX, worldW - canvas.width)) : -(canvas.width - worldW) / 2;
-            camY = worldH > canvas.height ? Math.max(0, Math.min(camY, worldH - canvas.height)) : -(canvas.height - worldH) / 2;
-
+        function renderGame(time) {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
             ctx.save();
-            ctx.translate(-camX, -camY);
+            ctx.translate(-camera.x, -camera.y);
 
             for (let r = 0; r < MAP_ROWS; r++) {
                 for (let c = 0; c < MAP_COLS; c++) {
@@ -985,687 +969,949 @@
                         ctx.fillStyle = '#1e293b';
                         ctx.fillRect(tx, ty, TILE_SIZE, TILE_SIZE);
                         ctx.strokeStyle = '#334155';
-                        ctx.lineWidth = 1.5;
+                        ctx.lineWidth = 1;
                         ctx.strokeRect(tx + 1, ty + 1, TILE_SIZE - 2, TILE_SIZE - 2);
-                        ctx.fillStyle = '#0f172a';
-                        ctx.fillRect(tx + 6, ty + 6, TILE_SIZE - 12, TILE_SIZE - 12);
-                    } else if (tile === 4) {
-                        ctx.fillStyle = state.doorsOpen.zone2 ? '#064e3b' : '#7f1d1d';
+                    } else if (tile === 4 || tile === 5) {
+                        const isOpen = (tile === 4 && state.doorsOpen.zone2) || (tile === 5 && state.doorsOpen.zone3);
+                        ctx.fillStyle = isOpen ? '#064e3b' : '#7f1d1d';
                         ctx.fillRect(tx, ty, TILE_SIZE, TILE_SIZE);
-                        ctx.strokeStyle = state.doorsOpen.zone2 ? '#34d399' : '#f87171';
+                        ctx.strokeStyle = isOpen ? '#34d399' : '#f87171';
                         ctx.lineWidth = 2;
                         ctx.strokeRect(tx + 3, ty + 3, TILE_SIZE - 6, TILE_SIZE - 6);
-                        ctx.fillStyle = '#fff';
+                        ctx.fillStyle = '#ffffff';
                         ctx.font = 'bold 11px Chakra Petch, sans-serif';
                         ctx.textAlign = 'center';
-                        ctx.fillText(state.doorsOpen.zone2 ? 'BUKA' : 'KUNCI', tx + TILE_SIZE / 2, ty + TILE_SIZE / 2 + 4);
-                    } else if (tile === 5) {
-                        ctx.fillStyle = state.doorsOpen.zone3 ? '#3b0764' : '#7f1d1d';
-                        ctx.fillRect(tx, ty, TILE_SIZE, TILE_SIZE);
-                        ctx.strokeStyle = state.doorsOpen.zone3 ? '#c084fc' : '#f87171';
-                        ctx.lineWidth = 2;
-                        ctx.strokeRect(tx + 3, ty + 3, TILE_SIZE - 6, TILE_SIZE - 6);
-                        ctx.fillStyle = '#fff';
-                        ctx.font = 'bold 11px Chakra Petch, sans-serif';
-                        ctx.textAlign = 'center';
-                        ctx.fillText(state.doorsOpen.zone3 ? 'BUKA' : 'KUNCI', tx + TILE_SIZE / 2, ty + TILE_SIZE / 2 + 4);
+                        ctx.fillText(isOpen ? 'BUKA' : 'KUNCI', tx + TILE_SIZE / 2, ty + TILE_SIZE / 2 + 4);
                     } else {
-                        if (tile === 0) ctx.fillStyle = '#0b1324';
-                        else if (tile === 2) ctx.fillStyle = '#091a18';
-                        else ctx.fillStyle = '#150e24';
-
+                        const floorColors = { 0: '#0f172a', 2: '#0b192c', 3: '#151029' };
+                        ctx.fillStyle = floorColors[tile] || '#0f172a';
                         ctx.fillRect(tx, ty, TILE_SIZE, TILE_SIZE);
                         ctx.strokeStyle = 'rgba(148, 163, 184, 0.06)';
-                        ctx.lineWidth = 1;
                         ctx.strokeRect(tx, ty, TILE_SIZE, TILE_SIZE);
                     }
                 }
             }
 
-            ctx.save();
-            ctx.font = 'bold 18px Chakra Petch, sans-serif';
-            ctx.textAlign = 'center';
-            ctx.fillStyle = 'rgba(56, 189, 248, 0.22)';
-            ctx.fillText('ZON 1: PENGATURCARAAN & ALGORITMA (BAB 1)', 5 * TILE_SIZE, 1.6 * TILE_SIZE);
-            ctx.fillStyle = 'rgba(52, 211, 153, 0.22)';
-            ctx.fillText('ZON 2: PANGKALAN DATA HUBUNGAN (BAB 2)', 14 * TILE_SIZE, 1.6 * TILE_SIZE);
-            ctx.fillStyle = 'rgba(192, 132, 252, 0.22)';
-            ctx.fillText('ZON 3: REKA BENTUK INTERAKSI IMK (BAB 3)', 23 * TILE_SIZE, 1.6 * TILE_SIZE);
-            ctx.restore();
+            ctx.font = 'bold 15px Chakra Petch, sans-serif';
+            ctx.textAlign = 'left';
+            ctx.fillStyle = 'rgba(56, 189, 248, 0.35)';
+            ctx.fillText('ZON 1: MAKMAL ALGORITMA & STRATEGI', 1.4 * TILE_SIZE, 1.6 * TILE_SIZE);
+            ctx.fillStyle = 'rgba(52, 211, 153, 0.35)';
+            ctx.fillText('ZON 2: ARKIB PANGKALAN DATA', 10.4 * TILE_SIZE, 1.6 * TILE_SIZE);
+            ctx.fillStyle = 'rgba(192, 132, 252, 0.35)';
+            ctx.fillText('ZON 3: STUDIO IMK & UI', 19.4 * TILE_SIZE, 1.6 * TILE_SIZE);
 
-            const floatOffset = Math.sin(time / 250) * 4;
-            for (const item of collectibles) {
-                if (item.collected) continue;
+            const pulse = Math.sin(time * 0.005) * 4;
+            collectibles.forEach(item => {
+                if (item.collected) return;
                 ctx.save();
                 ctx.beginPath();
-                ctx.arc(item.x, item.y + floatOffset, 16, 0, Math.PI * 2);
-                ctx.fillStyle = 'rgba(15, 23, 42, 0.9)';
+                ctx.arc(item.x, item.y, 17 + pulse * 0.5, 0, Math.PI * 2);
+                ctx.fillStyle = 'rgba(56, 189, 248, 0.16)';
                 ctx.fill();
-                ctx.lineWidth = 2.5;
                 ctx.strokeStyle = item.color;
+                ctx.lineWidth = 2;
                 ctx.stroke();
 
-                ctx.font = '16px sans-serif';
+                ctx.font = '18px sans-serif';
                 ctx.textAlign = 'center';
                 ctx.textBaseline = 'middle';
-                ctx.fillText(item.icon, item.x, item.y + floatOffset);
-
-                ctx.font = 'bold 10px Inter, sans-serif';
-                ctx.fillStyle = '#e2e8f0';
-                ctx.fillText(item.name, item.x, item.y + 26);
+                ctx.fillText(item.icon, item.x, item.y);
                 ctx.restore();
-            }
+            });
 
-            for (const term of terminals) {
-                const isDone = state.completedMissions[term.missionKey];
-                const isNear = state.activeInteractable && state.activeInteractable.id === term.id;
-                const pulse = 22 + Math.sin(time / 200) * 3;
-
+            terminals.forEach(term => {
+                const done = state.completedMissions[term.missionKey];
                 ctx.save();
                 ctx.beginPath();
-                ctx.arc(term.x, term.y, isNear ? pulse + 8 : pulse, 0, Math.PI * 2);
-                ctx.fillStyle = isDone ? 'rgba(16, 185, 129, 0.14)' : 'rgba(56, 189, 248, 0.12)';
+                ctx.arc(term.x, term.y, 26 + pulse * 0.6, 0, Math.PI * 2);
+                ctx.fillStyle = done ? 'rgba(16, 185, 129, 0.18)' : 'rgba(14, 165, 233, 0.18)';
                 ctx.fill();
 
                 ctx.fillStyle = '#0f172a';
-                ctx.strokeStyle = isDone ? '#10b981' : (isNear ? '#facc15' : term.color);
-                ctx.lineWidth = isNear ? 3.5 : 2.5;
+                ctx.strokeStyle = done ? '#10b981' : term.color;
+                ctx.lineWidth = 3;
                 ctx.beginPath();
-                ctx.roundRect(term.x - 20, term.y - 20, 40, 40, 8);
+                ctx.roundRect(term.x - 20, term.y - 20, 40, 40, 10);
                 ctx.fill();
                 ctx.stroke();
 
-                ctx.fillStyle = isDone ? '#065f46' : '#1e293b';
-                ctx.fillRect(term.x - 13, term.y - 13, 26, 18);
-
-                ctx.fillStyle = isDone ? '#6ee7b7' : '#38bdf8';
-                ctx.font = 'bold 10px Chakra Petch, sans-serif';
-                ctx.textAlign = 'center';
-                ctx.fillText(isDone ? 'OK' : 'SYS', term.x, term.y - 1);
-
-                ctx.fillStyle = isDone ? '#6ee7b7' : '#f8fafc';
+                ctx.fillStyle = done ? '#34d399' : '#ffffff';
                 ctx.font = 'bold 11px Chakra Petch, sans-serif';
-                ctx.fillText(term.dskp, term.x, term.y + 32);
-                ctx.restore();
-            }
+                ctx.textAlign = 'center';
+                ctx.fillText(done ? '✓' : 'SYS', term.x, term.y + 4);
 
-            const p = state.player;
-            const bob = Math.sin(p.stepTimer) * 2;
+                ctx.fillStyle = '#cbd5e1';
+                ctx.font = 'bold 10px Inter, sans-serif';
+                ctx.fillText(term.dskp, term.x, term.y - 28);
+                ctx.restore();
+            });
+
+            const bob = Math.sin(state.player.stepTimer) * 2.5;
             ctx.save();
             ctx.beginPath();
-            ctx.ellipse(p.x, p.y + 14, 14, 6, 0, 0, Math.PI * 2);
-            ctx.fillStyle = 'rgba(0,0,0,0.45)';
-            ctx.fill();
-
-            ctx.beginPath();
-            ctx.arc(p.x, p.y + bob, p.radius, 0, Math.PI * 2);
+            ctx.arc(state.player.x, state.player.y + bob, state.player.radius, 0, Math.PI * 2);
             ctx.fillStyle = '#0284c7';
             ctx.fill();
-            ctx.lineWidth = 2.5;
+            ctx.lineWidth = 3;
             ctx.strokeStyle = '#7dd3fc';
             ctx.stroke();
 
-            ctx.fillStyle = '#facc15';
-            let vx = p.x - 7, vy = p.y - 5 + bob, vw = 14, vh = 6;
-            if (p.facing === 'left') vx = p.x - 12;
-            else if (p.facing === 'right') vx = p.x - 2;
-            else if (p.facing === 'up') vy = p.y - 11 + bob;
-            else if (p.facing === 'down') vy = p.y - 1 + bob;
+            ctx.fillStyle = '#ffffff';
+            let ex = 0, ey = 0;
+            if (state.player.facing === 'right') ex = 6;
+            if (state.player.facing === 'left') ex = -6;
+            if (state.player.facing === 'up') ey = -6;
+            if (state.player.facing === 'down') ey = 6;
             ctx.beginPath();
-            ctx.roundRect(vx, vy, vw, vh, 3);
+            ctx.arc(state.player.x + ex, state.player.y + bob + ey, 4.5, 0, Math.PI * 2);
             ctx.fill();
             ctx.restore();
 
             ctx.restore();
         }
 
-        let lastTime = 0;
-        function gameLoop(timestamp) {
-            const dt = Math.min((timestamp - lastTime) / 1000, 0.05);
-            lastTime = timestamp;
-            update(dt);
-            drawWorld(timestamp);
-            requestAnimationFrame(gameLoop);
-        }
+        // --- BANK SOALAN OBJEKTIF DSKP (14 SOALAN BAGI SETIAP MODUL DSKP) ---
+        const dskpQuestionBank = {
+            m1_strategi: [
+                {
+                    q: "Ali membahagikan tugasan membina robot kepada bahagian kaki, badan, dan tangan agar lebih mudah diselesaikan. Apakah teknik pemikiran komputasional yang digunakan oleh Ali?",
+                    options: ["Teknik Leraian", "Teknik Pengecaman Corak", "Teknik Peniskalaan", "Teknik Algoritma"],
+                    answer: 0,
+                    exp: "Teknik leraian melibatkan pemecahan masalah atau sistem yang kompleks kepada bahagian-bahagian kecil supaya mudah diteliti dan diselesaikan."
+                },
+                {
+                    q: "Sebuah pasukan projek mengenal pasti persamaan antara projek video semasa dengan projek video terdahulu yang memerlukan skrip, rakaman dan penyuntingan. Apakah teknik pemikiran komputasional ini?",
+                    options: ["Algoritma", "Pengecaman Corak", "Leraian", "Peniskalaan"],
+                    answer: 1,
+                    exp: "Pengecaman corak mengenal pasti persamaan atau corak berulang antara masalah semasa dengan masalah yang pernah diselesaikan."
+                },
+                {
+                    q: "Dalam penyediaan projek Sistem Merit, pengurus projek menegaskan bahawa kerja tidak boleh lewat daripada tarikh akhir 31 Ogos dan perbelanjaan tidak melebihi bajet asal. Apakah dua ciri penyelesaian masalah berkesan tersebut?",
+                    options: ["Masa dan Kos", "Sumber dan Kualiti", "Kos dan Sumber", "Masa dan Algoritma"],
+                    answer: 0,
+                    exp: "Menepati tarikh akhir merujuk kepada ciri Masa, manakala mengawal perbelanjaan kewangan merujuk kepada ciri Kos."
+                },
+                {
+                    q: "Apakah definisi bagi ciri penyelesaian masalah berkesan 'Sumber'?",
+                    options: [
+                        "Harga yang perlu dibayar berupa wang dan tenaga",
+                        "Stok atau wang, bahan mentah, staf dan aset lain yang digunakan dalam organisasi",
+                        "Tempoh masa maksimum untuk menyiapkan projek",
+                        "Arahan langkah demi langkah untuk menyelesaikan masalah"
+                    ],
+                    answer: 1,
+                    exp: "Sumber merujuk kepada stok, wang, bahan mentah, staf dan aset lain yang membolehkan organisasi berfungsi dengan efektif."
+                },
+                {
+                    q: "Susun 4 langkah pertama dalam Proses Penyelesaian Masalah mengikut urutan yang betul:\n(I) Jana idea hapus halangan\n(II) Kumpulkan dan analisis data\n(III) Jana penyelesaian\n(IV) Tentukan masalah",
+                    options: ["(II), (IV), (I), (III)", "(IV), (II), (I), (III)", "(II), (I), (IV), (III)", "(I), (II), (III), (IV)"],
+                    answer: 0,
+                    exp: "Urutan bermula dengan (1) Kumpulkan dan analisis data → (2) Tentukan masalah → (3) Jana idea hapus halangan → (4) Jana penyelesaian."
+                },
+                {
+                    q: "Selepas langkah 'Tentukan tindakan' (Langkah 5) dalam proses penyelesaian masalah, apakah tiga langkah seterusnya secara berurutan?",
+                    options: [
+                        "Laksanakan penyelesaian → Buat penilaian → Buat penambahbaikan",
+                        "Buat penilaian → Laksanakan penyelesaian → Buat penambahbaikan",
+                        "Jana idea → Laksanakan penyelesaian → Buat penilaian",
+                        "Buat penambahbaikan → Buat penilaian → Laksanakan penyelesaian"
+                    ],
+                    answer: 0,
+                    exp: "Langkah 6 ialah Laksanakan penyelesaian, diikuti Langkah 7 Buat penilaian dan Langkah 8 Buat penambahbaikan."
+                },
+                {
+                    q: "Dalam Fasa Kitaran Hayat Pembangunan Sistem (SDLC), pembangun menemu bual pengguna dan menggunakan carta IPO untuk mengenal pasti keperluan sistem. Fasa manakah ini?",
+                    options: ["Analisis masalah", "Reka bentuk penyelesaian", "Laksana penyelesaian", "Uji dan nyah ralat"],
+                    answer: 0,
+                    exp: "Fasa Analisis Masalah melibatkan pengenalpastian keperluan pengguna, sebab sistem dibina, dan analisis Input-Proses-Output (IPO)."
+                },
+                {
+                    q: "Apakah aktiviti utama yang dilaksanakan semasa fasa 'Reka bentuk penyelesaian' dalam SDLC?",
+                    options: [
+                        "Menulis kod atur cara Java dan Python",
+                        "Menulis pseudokod, melakar carta alir dan mereka bentuk antara muka pengguna",
+                        "Menyediakan manual pengguna dan komen kod",
+                        "Menguji sistem untuk mengesan ralat masa larian"
+                    ],
+                    answer: 1,
+                    exp: "Fasa Reka Bentuk Penyelesaian merangkumi penghasilan pseudokod, carta alir dan lakaran antara muka (wireframe) sebelum pengekodan."
+                },
+                {
+                    q: "Semasa fasa 'Uji dan nyah ralat' dalam SDLC, pengatur cara mendapati sistem membenarkan seorang murid mengundi lebih daripada sekali. Apakah tujuan utama fasa ini?",
+                    options: [
+                        "Menyediakan dokumentasi teknikal sistem",
+                        "Memastikan semua pengekodan berfungsi seperti yang dikehendaki dan bebas ralat",
+                        "Mengumpul soal selidik keperluan murid",
+                        "Menentukan spesifikasi perkakasan pelayan"
+                    ],
+                    answer: 1,
+                    exp: "Fasa Uji dan Nyah Ralat memastikan setiap modul atur cara berfungsi mengikut spesifikasi dan membaiki ralat yang dikesan."
+                },
+                {
+                    q: "Siti menulis manual cara-cara memasang perabot mengikut turutan langkah 1 hingga 10 yang mempunyai permulaan dan penamat. Apakah teknik pemikiran komputasional yang digunakan?",
+                    options: ["Teknik Leraian", "Teknik Pengecaman Corak", "Teknik Peniskalaan", "Teknik Algoritma"],
+                    answer: 3,
+                    exp: "Algoritma ialah satu siri arahan langkah demi langkah yang tersusun mengikut urutan untuk menyelesaikan sesuatu masalah."
+                },
+                {
+                    q: "Encik Amirul merupakan penyelaras konvensyen yang menggunakan borang kertas sehingga memerlukan ramai petugas dan masa yang lama. Alat pengurusan manakah yang boleh membantu mengawal ciri 'Masa' dalam penyelesaian masalah berkesan?",
+                    options: ["Carta Gantt atau Carta PERT", "Jadual Kebenaran", "Gambar Rajah Perhubungan Entiti (ERD)", "Skala Guttman"],
+                    answer: 0,
+                    exp: "Carta Gantt dan Carta PERT ialah alat pengurusan projek yang digunakan untuk merancang dan memantau jadual masa pelaksanaan."
+                },
+                {
+                    q: "Cikgu Fattah mengenal pasti bahawa ramai murid lewat menghantar tugasan, lalu beliau mengumpul maklumat mengenai punca kelewatan tersebut. Langkah proses penyelesaian masalah manakah yang sedang dilakukan?",
+                    options: ["Kumpulkan dan analisis data", "Tentukan tindakan", "Laksanakan penyelesaian", "Buat penambahbaikan"],
+                    answer: 0,
+                    exp: "Mengumpul maklumat mengenai punca dan skop masalah merupakan langkah pertama iaitu Kumpulkan dan analisis data."
+                },
+                {
+                    q: "Susun 5 fasa Kitaran Hayat Pembangunan Sistem (SDLC) mengikut urutan yang betul:\n(I) Laksana penyelesaian\n(II) Analisis masalah\n(III) Dokumentasi\n(IV) Reka bentuk penyelesaian\n(V) Uji dan nyah ralat",
+                    options: [
+                        "(II), (IV), (I), (V), (III)",
+                        "(II), (I), (IV), (V), (III)",
+                        "(IV), (II), (I), (III), (V)",
+                        "(II), (IV), (V), (I), (III)"
+                    ],
+                    answer: 0,
+                    exp: "Urutan SDLC yang tepat ialah: (1) Analisis masalah → (2) Reka bentuk penyelesaian → (3) Laksana penyelesaian → (4) Uji dan nyah ralat → (5) Dokumentasi."
+                },
+                {
+                    q: "Semasa pembangunan laman web sistem undian, pembangun menulis kod untuk membina halaman log masuk dan menyimpan undi ke pangkalan data. Aktiviti ini berlaku dalam fasa SDLC yang manakah?",
+                    options: ["Analisis masalah", "Reka bentuk penyelesaian", "Laksana penyelesaian", "Dokumentasi"],
+                    answer: 2,
+                    exp: "Penulisan kod atur cara (pengekodan) bagi menterjemahkan reka bentuk ke dalam perisian berlaku pada fasa Laksana Penyelesaian."
+                }
+            ],
+            m2_algoritma: [
+                {
+                    q: "Dalam carta alir, simbol berbentuk segi empat selari (parallelogram) digunakan untuk mewakili operasi yang manakah?",
+                    options: ["Mula atau Tamat algoritma", "Membaca input atau memaparkan output", "Membuat pilihan syarat (Ya/Tidak)", "Proses pengiraan aritmetik"],
+                    answer: 1,
+                    exp: "Simbol segi empat selari digunakan untuk aktiviti Input (membaca data) dan Output (memaparkan hasil)."
+                },
+                {
+                    q: "Diberi algoritma pseudokod:\n1. Setkan X = 6\n2. Setkan Y = 8\n3. X = X + 4 * 2\n4. Y = X + Y\nApakah nilai akhir X dan Y?",
+                    options: ["X = 20, Y = 28", "X = 14, Y = 22", "X = 14, Y = 14", "X = 10, Y = 18"],
+                    answer: 1,
+                    exp: "Mengikut keutamaan operator, darab dilakukan dahulu: X = 6 + (4 * 2) = 14. Kemudian Y = 14 + 8 = 22."
+                },
+                {
+                    q: "Perhatikan kod Java berikut:\nint a;\nint b;\nint p = 2 + 3 * 2;\nb = p * 4;\na = (b + 5) * (p - 3);\nApakah nilai akhir bagi pemboleh ubah a?",
+                    options: ["185", "160", "225", "148"],
+                    answer: 0,
+                    exp: "p = 2 + 6 = 8. b = 8 * 4 = 32. a = (32 + 5) * (8 - 3) = 37 * 5 = 185."
+                },
+                {
+                    q: "Apakah jenis data yang paling sesuai untuk menyimpan nilai suhu badan pesakit (36.8°C) dan status lampu ('ON' atau 'OFF')?",
+                    options: ["Double dan Boolean", "Integer dan String", "Char dan Integer", "Boolean dan Float"],
+                    answer: 0,
+                    exp: "Suhu badan mempunyai titik perpuluhan (Double/Float), manakala status dua keadaan (ON/OFF atau True/False) menggunakan Boolean."
+                },
+                {
+                    q: "Dalam atur cara Java, pemboleh ubah 'static double setengah = 0.5;' diisytiharkan di luar mana-mana fungsi/kaedah. Apakah skop pemboleh ubah ini?",
+                    options: ["Pemboleh ubah setempat (Local)", "Pemboleh ubah sejagat (Global)", "Pemalar tempatan", "Tatasusunan satu dimensi"],
+                    answer: 1,
+                    exp: "Pemboleh ubah yang diisytiharkan di luar mana-mana kaedah/fungsi adalah pemboleh ubah sejagat (global) dan boleh diakses oleh semua kaedah dalam kelas."
+                },
+                {
+                    q: "Atur cara berikut memaparkan ralat semasa kompilasi:\nint nombor1 = 10.50;\nApakah jenis ralat dan punca berlakunya ralat tersebut?",
+                    options: [
+                        "Ralat sintaks kerana nilai perpuluhan diumpukkan kepada jenis data integer (int)",
+                        "Ralat masa larian kerana pembahagian dengan sifar",
+                        "Ralat logik kerana formula matematik salah",
+                        "Ralat logik kerana tertinggal tanda koma bertitik"
+                    ],
+                    answer: 0,
+                    exp: "Jenis data 'int' hanya menyimpan nombor bulat. Memberi nilai perpuluhan 10.50 kepada 'int' menyebabkan ralat sintaks (incompatible types)."
+                },
+                {
+                    q: "Pengatur cara menulis formula menukar kilometer kepada meter seperti berikut:\nmeter = kilometer / 1000;\nApabila kilometer = 20, output ialah 0 meter. Apakah jenis ralat yang berlaku?",
+                    options: ["Ralat sintaks", "Ralat masa larian", "Ralat logik", "Ralat pengkompil"],
+                    answer: 2,
+                    exp: "Atur cara berjalan tanpa terhenti tetapi menghasilkan output salah akibat kesilapan formula matematik (sepatutnya darab 1000). Ini ialah ralat logik."
+                },
+                {
+                    q: "Diberi tatasusunan Java:\nString[] negaraASEAN = {\"Filipina\", \"Thailand\", \"Malaysia\", \"Kemboja\", \"Laos\", \"Brunei\"};\nApakah nilai yang dicetak oleh negaraASEAN[3] dan berapakah saiz tatasusunan tersebut?",
+                    options: ["Kemboja dan saiz 6", "Malaysia dan saiz 6", "Kemboja dan saiz 5", "Laos dan saiz 6"],
+                    answer: 0,
+                    exp: "Indeks bermula dari 0: [0]=Filipina, [1]=Thailand, [2]=Malaysia, [3]=Kemboja. Jumlah elemen (saiz) ialah 6."
+                },
+                {
+                    q: "Apakah perbezaan utama antara subatur cara 'Function' (Fungsi) dengan 'Procedure' (Prosedur) dalam Java?",
+                    options: [
+                        "Function mengembalikan data melalui pernyataan 'return', manakala Procedure menggunakan 'void' dan tidak mengembalikan data",
+                        "Procedure mengembalikan data menggunakan 'return', manakala Function menggunakan 'void'",
+                        "Function tidak boleh menerima parameter, manakala Procedure boleh menerima parameter",
+                        "Tiada perbezaan antara kedua-duanya"
+                    ],
+                    answer: 0,
+                    exp: "Function mempunyai jenis data pulangan (seperti int, double) dan diakhiri pernyataan 'return', manakala Procedure diisytiharkan dengan 'void'."
+                },
+                {
+                    q: "Perhatikan pernyataan pengisytiharan dalam kod Java berikut:\nfinal double HARGA_BUKU = 12.50;\nApakah fungsi kata kunci 'final' dalam pernyataan tersebut?",
+                    options: [
+                        "Mengisytiharkan HARGA_BUKU sebagai pemalar yang nilainya tetap dan tidak boleh diubah",
+                        "Menjadikan HARGA_BUKU sebagai pemboleh ubah sejagat",
+                        "Menukar jenis data double kepada integer secara automatik",
+                        "Menamatkan pelaksanaan gelung dalam fungsi utama"
+                    ],
+                    answer: 0,
+                    exp: "Kata kunci 'final' digunakan dalam Java untuk mengisytiharkan pemalar (constant) supaya nilainya kekal sepanjang atur cara dilaksanakan."
+                },
+                {
+                    q: "Dalam struktur kawalan pilihan, syarat kelayakan aliran STEM menetapkan markah Sains sekurang-kurangnya 50 dan Matematik lebih daripada 40. Manakah pernyataan 'if' Java yang tepat?",
+                    options: [
+                        "if (Sains >= 50 && Matematik > 40)",
+                        "if (Sains > 50 || Matematik >= 40)",
+                        "if (Sains == 50 && Matematik < 40)",
+                        "if (Sains >= 50 != Matematik > 40)"
+                    ],
+                    answer: 0,
+                    exp: "'Sekurang-kurangnya 50' bermaksud >= 50, 'lebih daripada 40' bermaksud > 40, dan kedua-dua syarat wajib dipenuhi menggunakan operator logik DAN (&&)."
+                },
+                {
+                    q: "Perhatikan segmen kod kawalan ulangan berikut:\nfor (int i = 0; i <= 20; X) {\n    System.out.print(i + \" \");\n}\nJika output yang terhasil ialah '0 2 4 6 8 10 12 14 16 18 20', apakah kod yang sesuai bagi menggantikan X?",
+                    options: ["i += 2", "i++", "i -= 2", "i < 20"],
+                    answer: 0,
+                    exp: "Nilai i bertambah sebanyak 2 pada setiap lelaran (0, 2, 4, ..., 20), maka kemas kini pembilang ialah i += 2 atau i = i + 2."
+                },
+                {
+                    q: "Apakah fungsi pernyataan berikut dalam bahasa pengaturcaraan Java?\n(int)(Math.random() * 6) + 1",
+                    options: [
+                        "Menjana satu nombor bulat rawak antara 1 hingga 6",
+                        "Menjana nombor perpuluhan antara 0.0 hingga 6.0",
+                        "Membundarkan nombor 6 kepada nombor genap terdekat",
+                        "Mengira punca kuasa dua bagi nombor 6"
+                    ],
+                    answer: 0,
+                    exp: "Math.random() menjana nombor 0.0 hingga <1.0. Apabila didarab 6, ditukar kepada integer (0..5) dan ditambah 1, julat hasilnya ialah 1 hingga 6."
+                },
+                {
+                    q: "Mengapakah kod atur cara berikut menghasilkan Ralat Masa Larian (Runtime Error) apabila dilaksanakan?\nint nombor1 = 20;\nint nombor2 = 0;\nint hasil = nombor1 / nombor2;",
+                    options: [
+                        "Berlaku operasi pembahagian dengan digit sifar (ArithmeticException)",
+                        "Tertinggal tanda koma bertitik (;) pada hujung baris",
+                        "Nama pemboleh ubah nombor1 tidak sah",
+                        "Formula mengira hasil darab tersilap simbol"
+                    ],
+                    answer: 0,
+                    exp: "Pembahagian sebarang integer dengan sifar (0) menyebabkan atur cara terhenti secara tiba-tiba semasa dilaksanakan (ralat masa larian)."
+                }
+            ],
+            m3_erd_keys: [
+                {
+                    q: "Fail A menyimpan No. Tel Haqiem sebagai '011-33333333' manakala Fail B menyimpan No. Tel Haqiem sebagai '011-22222222'. Apakah isu kualiti data yang dilanggar?",
+                    options: ["Ketekalan Data (Data Consistency)", "Kelewahan Data", "Integriti Entiti", "Penormalan 1NF"],
+                    answer: 0,
+                    exp: "Ketekalan data merujuk kepada keseragaman data yang sama di lokasi berbeza supaya tidak berlaku percanggahan maklumat."
+                },
+                {
+                    q: "Apakah kesan negatif utama 'Kelewahan Data' (Data Redundancy) dalam sistem pangkalan data?",
+                    options: [
+                        "Pembaziran ruang storan dan menyukarkan proses pengemaskinian data",
+                        "Mempercepatkan carian query SQL",
+                        "Mengurangkan bilangan jadual dalam pangkalan data",
+                        "Meningkatkan keselamatan kata laluan pengguna"
+                    ],
+                    answer: 0,
+                    exp: "Kelewahan data berlaku apabila data yang sama berulang di banyak tempat, menyebabkan pembaziran storan dan risiko data tidak seragam."
+                },
+                {
+                    q: "Model pangkalan data manakah yang menyusun data dalam bentuk jadual dua dimensi yang terdiri daripada baris (rekod) dan lajur (medan)?",
+                    options: ["Model Hubungan (Relational)", "Model Hierarki", "Model Rangkaian", "Model Berorientasikan Objek"],
+                    answer: 0,
+                    exp: "Model Hubungan menyimpan data dalam bentuk jadual yang saling berhubung melalui kunci primer dan kunci asing."
+                },
+                {
+                    q: "Seorang guru boleh mengajar beberapa kelas pada slot masa berbeza, tetapi setiap kelas hanya dikendalikan oleh seorang guru sahaja. Apakah kekardinalan hubungan antara entiti GURU dan KELAS?",
+                    options: ["Satu ke Banyak (1:M)", "Satu ke Satu (1:1)", "Banyak ke Banyak (M:N)", "Banyak ke Satu (M:1)"],
+                    answer: 0,
+                    exp: "Satu entiti GURU berhubung dengan banyak entiti KELAS (1:M)."
+                },
+                {
+                    q: "Dalam Gambar Rajah Perhubungan Entiti (ERD), simbol apakah yang digunakan untuk mewakili 'Entiti', 'Hubungan', dan 'Atribut' secara berturutan?",
+                    options: [
+                        "Segi empat tepat, Rombus, Bujur",
+                        "Bujur, Segi empat tepat, Rombus",
+                        "Rombus, Bujur, Segi empat tepat",
+                        "Segi empat selari, Bulatan, Segi tiga"
+                    ],
+                    answer: 0,
+                    exp: "Dalam ERD: Segi empat tepat = Entiti, Rombus = Set Hubungan, dan Bujur (Oval) = Atribut."
+                },
+                {
+                    q: "Perhatikan jadual TEMPAHAN(noTempahan, tarikhMasuk, noPelanggan) yang dipautkan kepada PELANGGAN(noPelanggan, nama). Apakah peranan 'noPelanggan' dalam jadual TEMPAHAN?",
+                    options: ["Kunci Asing (Foreign Key)", "Kunci Primer (Primary Key)", "Atribut Terbitan", "Kunci Komposit"],
+                    answer: 0,
+                    exp: "noPelanggan ialah kunci primer dalam jadual PELANGGAN yang diletakkan dalam jadual TEMPAHAN sebagai Kunci Asing untuk menghubungkan kedua-dua jadual."
+                },
+                {
+                    q: "Apakah dua ciri wajib bagi suatu atribut yang dipilih sebagai Kunci Primer (Primary Key)?",
+                    options: [
+                        "Mempunyai nilai yang unik dan tidak boleh dibiarkan kosong (NULL)",
+                        "Boleh berulang dan boleh mengandungi nilai kosong",
+                        "Mesti terdiri daripada aksara huruf sahaja",
+                        "Hanya wujud dalam jadual yang mempunyai hubungan M:N"
+                    ],
+                    answer: 0,
+                    exp: "Kunci primer mengenal pasti setiap rekod secara unik dan tidak boleh mempunyai nilai NULL."
+                },
+                {
+                    q: "Manakah antara berikut merupakan format perwakilan skema hubungan yang betul bagi entiti LAGU dengan kunci primer Kod_Lagu?",
+                    options: [
+                        "LAGU (Kod_Lagu<KP>, Tajuk_Lagu, Penyanyi, Durasi)",
+                        "LAGU [Kod_Lagu<KA>, Tajuk_Lagu, Penyanyi, Durasi]",
+                        "Kod_Lagu (LAGU, Tajuk_Lagu, Penyanyi, Durasi)",
+                        "ERD: LAGU -> Kod_Lagu + Tajuk_Lagu"
+                    ],
+                    answer: 0,
+                    exp: "Skema hubungan ditulis dengan nama entiti dalam huruf besar diikuti senarai atribut dalam kurungan serta tanda <KP> pada kunci primer."
+                },
+                {
+                    q: "Dalam jadual MURID, apakah istilah bagi satu lajur menegak (seperti lajur NamaMurid) dan satu baris melintang (maklumat lengkap seorang murid)?",
+                    options: ["Medan (Field) dan Rekod (Record)", "Rekod dan Jadual", "Entiti dan Hubungan", "Kunci Primer dan Kunci Asing"],
+                    answer: 0,
+                    exp: "Lajur dalam jadual mewakili Medan (atribut), manakala satu baris lengkap mewakili satu Rekod."
+                },
+                {
+                    q: "Apakah maksud ciri kualiti data 'Integriti Data' dalam pengurusan pangkalan data?",
+                    options: [
+                        "Kesempurnaan, ketepatan dan kesahan data sepanjang kitaran hayatnya",
+                        "Pertindihan salinan data yang sama di beberapa lokasi fail berbeza",
+                        "Susunan data dalam struktur pokok dari induk ke anak",
+                        "Kemampuan perisian menjana laporan secara automatik"
+                    ],
+                    answer: 0,
+                    exp: "Integriti data memastikan data yang disimpan adalah tepat, sah, lengkap dan tidak korup."
+                },
+                {
+                    q: "Dalam sebuah pangkalan data sekolah, hubungan antara entiti MURID dan entiti BUKU ialah 'MURID meminjam BUKU' di mana seorang murid boleh meminjam banyak buku dan sebuah buku boleh dipinjam oleh ramai murid pada masa berbeza. Apakah kekardinalannya?",
+                    options: ["Banyak ke Banyak (M:N)", "Satu ke Satu (1:1)", "Satu ke Banyak (1:M)", "Sifar ke Satu (0:1)"],
+                    answer: 0,
+                    exp: "Banyak murid meminjam banyak buku menghasilkan kekardinalan Banyak ke Banyak (M:N)."
+                },
+                {
+                    q: "Perhatikan skema hubungan berikut:\nACARA (kodAcara <KP>, namaAcara, catatan, noMurid <KA>)\nDalam lukisan ERD, bagaimanakah atribut 'kodAcara' dilakarkan?",
+                    options: [
+                        "Bentuk bujur dengan perkataan kodAcara digariskan di bawahnya",
+                        "Bentuk segi empat tepat tanpa garisan",
+                        "Bentuk rombus dengan garisan putus-putus",
+                        "Bentuk bujur tanpa sebarang garisan bawah"
+                    ],
+                    answer: 0,
+                    exp: "Dalam simbol ERD, atribut ditulis di dalam bentuk bujur, dan atribut Kunci Primer (<KP>) mesti digariskan (underline)."
+                },
+                {
+                    q: "Dalam sistem pangkalan data hospital, terdapat tiga entiti:\nPESAKIT (id_pesakit<KP>, nama_pesakit)\nPERAWAT (id_staf<KP>, nama_staf)\nRAWATAN (kod_rawatan<KP>, id_pesakit, id_staf, tarikh)\nApakah jenis kunci bagi 'id_pesakit' dalam jadual RAWATAN?",
+                    options: ["Kunci Asing (Foreign Key)", "Kunci Primer (Primary Key)", "Kunci Calon", "Atribut Bukan Kunci"],
+                    answer: 0,
+                    exp: "id_pesakit dalam jadual RAWATAN merujuk kepada kunci primer jadual PESAKIT, maka ia berfungsi sebagai Kunci Asing."
+                },
+                {
+                    q: "Manakah ciri utama bagi 'Model Pangkalan Data Hierarki'?",
+                    options: [
+                        "Data disusun dalam struktur pokok (tree) dengan hubungan satu induk kepada banyak anak",
+                        "Data disusun dalam jadual dua dimensi yang mempunyai baris dan lajur",
+                        "Menyokong hubungan banyak entiti induk kepada banyak entiti anak secara terus",
+                        "Menyimpan data sebagai objek lengkap beserta kaedahnya"
+                    ],
+                    answer: 0,
+                    exp: "Model Hierarki menyusun data menyerupai struktur pokok terbalik di mana setiap rekod anak hanya mempunyai satu rekod induk."
+                }
+            ],
+            m4_normalisasi: [
+                {
+                    q: "Apakah definisi bagi 'Kebergantungan Fungsi Sepenuh'?",
+                    options: [
+                        "Atribut bukan kunci bergantung sepenuhnya kepada kesemua atribut kunci dalam jadual",
+                        "Atribut bukan kunci bergantung kepada salah satu atribut kunci sahaja",
+                        "Atribut bukan kunci bergantung kepada atribut bukan kunci yang lain",
+                        "Jadual tidak mempunyai sebarang kunci primer"
+                    ],
+                    answer: 0,
+                    exp: "Kebergantungan fungsi sepenuh berlaku apabila atribut bukan kunci bergantung kepada keseluruhan kunci primer (termasuk semua bahagian kunci komposit)."
+                },
+                {
+                    q: "Dalam jadual RESIT(NoInvois<KP>, IDProduk<KP>, Tarikh, NamaProduk), atribut NamaProduk hanya bergantung kepada IDProduk sahaja (sebahagian daripada kunci komposit). Apakah jenis kebergantungan ini?",
+                    options: ["Kebergantungan Fungsi Separa", "Kebergantungan Fungsi Transitif", "Kebergantungan Fungsi Sepenuh", "Bentuk Normal Ketiga (3NF)"],
+                    answer: 0,
+                    exp: "Kerana NamaProduk hanya bergantung kepada salah satu atribut kunci komposit (IDProduk), ia adalah Kebergantungan Fungsi Separa (melanggar 2NF)."
+                },
+                {
+                    q: "Bagaimanakah cara menukarkan jadual dalam Bentuk Normal Kedua (2NF) kepada Bentuk Normal Ketiga (3NF)?",
+                    options: [
+                        "Menghapuskan kebergantungan fungsi transitif dengan mengasingkan atribut bukan kunci yang saling bergantung ke jadual baharu",
+                        "Menggabungkan semua jadual menjadi satu jadual besar (0NF)",
+                        "Membuang semua kunci asing dalam jadual",
+                        "Menyusun rekod mengikut abjad secara menaik"
+                    ],
+                    answer: 0,
+                    exp: "3NF dicapai dengan menghapuskan kebergantungan fungsi transitif (atribut bukan kunci bergantung pada atribut bukan kunci lain)."
+                },
+                {
+                    q: "Dalam perisian Microsoft Access / DBMS, objek pangkalan data manakah yang berfungsi sebagai antara muka mesra pengguna untuk memasukkan dan mengemas kini rekod ke dalam jadual?",
+                    options: ["Borang (Form)", "Laporan (Report)", "Pertanyaan (Query)", "Skema Hubungan"],
+                    answer: 0,
+                    exp: "Borang (Form) menyediakan paparan grafik yang tersusun untuk memudahkan pengguna memasukkan, memaparkan dan mengemas kini rekod."
+                },
+                {
+                    q: "Dalam reka bentuk Query (Microsoft Access), medan 'UnitBeruniform' ditetapkan kriteria \"Pengakap\" dan medan 'Kelab' ditetapkan kriteria \"STEM\" pada baris 'Criteria' yang sama. Rekod manakah akan dipaparkan?",
+                    options: [
+                        "Murid yang menyertai Pengakap DAN Kelab STEM serentak",
+                        "Semua murid Pengakap atau semua murid Kelab STEM",
+                        "Murid yang bukan ahli Pengakap",
+                        "Semua rekod murid dalam pangkalan data"
+                    ],
+                    answer: 0,
+                    exp: "Kriteria yang diletakkan pada baris 'Criteria' yang sama bertindak sebagai operator logik AND (kedua-dua syarat mesti dipenuhi)."
+                },
+                {
+                    q: "Pernyataan SQL manakah yang betul untuk membina jadual MURID dengan IDMurid sebagai kunci primer?",
+                    options: [
+                        "CREATE TABLE MURID (IDMurid varchar(7) PRIMARY KEY, NamaMurid varchar(30));",
+                        "MAKE TABLE MURID [IDMurid PRIMARY KEY, NamaMurid];",
+                        "INSERT INTO MURID (IDMurid, NamaMurid);",
+                        "SELECT * FROM MURID WHERE PRIMARY KEY = IDMurid;"
+                    ],
+                    answer: 0,
+                    exp: "Arahan DDL SQL untuk mencipta jadual baharu ialah CREATE TABLE NamaJadual (medan jenis_data PRIMARY KEY, ...);"
+                },
+                {
+                    q: "Pernyataan SQL manakah yang digunakan untuk menukar pengarang buku berkod 'B001' kepada 'Ahmad Redza' dalam jadual BUKU?",
+                    options: [
+                        "UPDATE BUKU SET pengarang = 'Ahmad Redza' WHERE id_buku = 'B001';",
+                        "INSERT INTO BUKU VALUES ('B001', 'Ahmad Redza');",
+                        "DELETE FROM BUKU WHERE id_buku = 'B001';",
+                        "SELECT pengarang FROM BUKU ORDER BY 'Ahmad Redza';"
+                    ],
+                    answer: 0,
+                    exp: "Arahan DML SQL untuk mengemas kini rekod sedia ada ialah UPDATE NamaJadual SET medan = nilai WHERE syarat;"
+                },
+                {
+                    q: "Perhatikan pernyataan SQL berikut:\nSELECT Negeri, COUNT(idPelanggan) FROM Pelanggan GROUP BY Negeri;\nApakah output yang dihasilkan oleh pernyataan ini?",
+                    options: [
+                        "Memaparkan bilangan pelanggan yang dikumpulkan mengikut setiap negeri",
+                        "Memadamkan rekod pelanggan dari negeri yang sama",
+                        "Menyusun nama pelanggan mengikut abjad menurun",
+                        "Mengira purata umur pelanggan di seluruh negara"
+                    ],
+                    answer: 0,
+                    exp: "Fungsi agregat COUNT() bersama klausa GROUP BY Negeri mengira jumlah rekod pelanggan bagi setiap kumpulan negeri."
+                },
+                {
+                    q: "Jadual JUALAN mempunyai 2 rekod bagi kategori 'Monitor' dengan nilai jualan RM650.00 dan RM700.00. Apakah output bagi:\nSELECT AVG(Jualan) FROM JUALAN WHERE Kategori_Produk = 'Monitor';",
+                    options: ["675.00", "1350.00", "700.00", "650.00"],
+                    answer: 0,
+                    exp: "Fungsi AVG mengira purata: (650.00 + 700.00) / 2 = 675.00."
+                },
+                {
+                    q: "Dalam sebuah jadual PEKERJA(IDPekerja<KP>, Nama, KodJabatan, NamaJabatan), atribut NamaJabatan bergantung kepada KodJabatan (bukan kunci primer). Apakah jenis kebergantungan fungsi yang wujud?",
+                    options: [
+                        "Kebergantungan Fungsi Transitif",
+                        "Kebergantungan Fungsi Sepenuh",
+                        "Kebergantungan Fungsi Separa",
+                        "Kebergantungan Kunci Primer"
+                    ],
+                    answer: 0,
+                    exp: "Apabila atribut bukan kunci (NamaJabatan) bergantung kepada atribut bukan kunci lain (KodJabatan), ia dinamakan Kebergantungan Fungsi Transitif."
+                },
+                {
+                    q: "Susun 5 aktiviti pembangunan pangkalan data hubungan mengikut urutan yang betul:\n(I) Mewujudkan hubungan (Relationship)\n(II) Membina pangkalan data\n(III) Mengisi jadual\n(IV) Membina jadual (Table)\n(V) Membina dan mengisi borang",
+                    options: [
+                        "(II), (IV), (III), (I), (V)",
+                        "(II), (I), (IV), (III), (V)",
+                        "(IV), (II), (I), (III), (V)",
+                        "(II), (IV), (I), (V), (III)"
+                    ],
+                    answer: 0,
+                    exp: "Urutan pembangunan ialah: (1) Membina pangkalan data → (2) Membina jadual → (3) Mengisi jadual → (4) Mewujudkan hubungan → (5) Membina borang."
+                },
+                {
+                    q: "Pernyataan SQL manakah yang betul untuk menambah satu rekod buku baharu ('B004', 'Interlok', 'Abdullah Hussain', 30.00) ke dalam jadual BUKU?",
+                    options: [
+                        "INSERT INTO BUKU VALUES ('B004', 'Interlok', 'Abdullah Hussain', 30.00);",
+                        "UPDATE BUKU VALUES ('B004', 'Interlok', 'Abdullah Hussain', 30.00);",
+                        "ADD RECORD TO BUKU ('B004', 'Interlok', 'Abdullah Hussain', 30.00);",
+                        "CREATE RECORD BUKU SET ('B004', 'Interlok', 'Abdullah Hussain', 30.00);"
+                    ],
+                    answer: 0,
+                    exp: "Arahan SQL untuk menyisip rekod baharu ke dalam jadual ialah INSERT INTO NamaJadual VALUES (...);"
+                },
+                {
+                    q: "Perhatikan pernyataan SQL berikut:\nSELECT namaBarang, kuantiti FROM BARANG WHERE hargaSeunit < 50 ORDER BY kuantiti ASC;\nApakah fungsi klausa 'ORDER BY kuantiti ASC'?",
+                    options: [
+                        "Menyusun paparan rekod mengikut nilai kuantiti daripada kecil ke besar (menaik)",
+                        "Menyusun paparan rekod mengikut nilai kuantiti daripada besar ke kecil (menurun)",
+                        "Mengumpulkan barang yang mempunyai kuantiti yang sama",
+                        "Menghadkan paparan kepada 50 rekod terawal sahaja"
+                    ],
+                    answer: 0,
+                    exp: "Klausa ORDER BY ... ASC (Ascending) menyusun hasil carian secara menaik (dari nilai terkecil ke terbesar)."
+                },
+                {
+                    q: "Jadual GAJI menyimpan rekod komisen empat orang pekerja iaitu 500, 600, 700, dan 800. Apakah output bagi pernyataan SQL berikut?\nSELECT SUM(komisen) AS Jumlah FROM GAJI;",
+                    options: ["2600", "650", "800", "4"],
+                    answer: 0,
+                    exp: "Fungsi agregat SUM() menjumlahkan kesemua nilai dalam medan komisen: 500 + 600 + 700 + 800 = 2600."
+                }
+            ],
+            m5_imk_ui: [
+                {
+                    q: "Selepas pengguna menekan butang 'Hantar' pada borang, mesej 'Pendaftaran Berjaya' dipaparkan pada skrin. Prinsip reka bentuk interaksi manakah yang dipenuhi?",
+                    options: ["Maklum balas (Feedback)", "Konsistensi (Consistency)", "Kebolehan membuat pemerhatian", "Boleh dipelajari"],
+                    answer: 0,
+                    exp: "Maklum balas memastikan sistem sentiasa memaklumkan status tindakan atau proses semasa kepada pengguna."
+                },
+                {
+                    q: "Setiap halaman dalam suatu aplikasi menggunakan jenis tulisan (font), saiz butang dan skema warna yang serupa dari awal hingga akhir. Prinsip reka bentuk manakah ini?",
+                    options: ["Konsistensi (Consistency)", "Kebolehan untuk menjangka", "Maklum balas", "Skala Guttman"],
+                    answer: 0,
+                    exp: "Konsistensi mengekalkan reka letak, warna, fon dan kedudukan navigasi yang seragam di seluruh aplikasi."
+                },
+                {
+                    q: "Seorang pengguna warga emas mendapati fungsi aplikasi sangat mudah difahami dan beliau dapat mengingati cara menghantar pesanan dengan cepat. Prinsip manakah ini?",
+                    options: ["Boleh dipelajari (Learnability)", "Kebolehan untuk menjangka", "Keseimbangan visual", "Navigasi breadcrumbs"],
+                    answer: 0,
+                    exp: "Prinsip Boleh Dipelajari merujuk kepada kemudahan pengguna baharu memahami dan mengingati cara menggunakan antara muka."
+                },
+                {
+                    q: "Apakah perbezaan utama antara Skala Likert dengan Skala Guttman dalam penilaian produk interaktif?",
+                    options: [
+                        "Skala Likert mempunyai beberapa tahap persetujuan (cth: 1 hingga 5), manakala Skala Guttman hanya mempunyai dua pilihan respons (Ya atau Tidak)",
+                        "Skala Guttman mempunyai 5 tahap persetujuan, manakala Skala Likert hanya mempunyai Ya/Tidak",
+                        "Skala Likert digunakan untuk kod PHP, manakala Skala Guttman untuk CSS",
+                        "Tiada perbezaan dari segi bentuk respons pengguna"
+                    ],
+                    answer: 0,
+                    exp: "Skala Likert mengukur darjah persetujuan berperingkat (1-5), manakala Skala Guttman bersifat dikotomi (Ya/Tidak atau 1/0)."
+                },
+                {
+                    q: "Susun 4 langkah Proses Reka Bentuk Interaksi mengikut urutan yang betul:\n(I) Membina prototaip interaksi\n(II) Mengenal pasti keperluan interaksi\n(III) Membuat penilaian reka bentuk produk\n(IV) Membangunkan reka bentuk alternatif",
+                    options: ["(II), (IV), (I), (III)", "(II), (I), (IV), (III)", "(IV), (II), (I), (III)", "(I), (II), (III), (IV)"],
+                    answer: 0,
+                    exp: "Urutan: (1) Mengenal pasti keperluan interaksi → (2) Membangunkan reka bentuk alternatif → (3) Membina prototaip interaksi → (4) Membuat penilaian."
+                },
+                {
+                    q: "Dalam penyulitan Caesar Cipher dengan formula E3(x) = (x + 3) mod 26, apakah teks biasa (plaintext) bagi teks sifer 'VWHP'?",
+                    options: ["STEM", "TEKS", "SIBER", "DATA"],
+                    answer: 0,
+                    exp: "Anjakan ke belakang sebanyak 3 huruf: V→S, W→T, H→E, P→M menghasilkan 'STEM'."
+                },
+                {
+                    q: "Dalam seni bina komputer Von Neumann, komponen manakah yang melaksanakan operasi aritmetik dan operasi logik (AND, OR, NOT)?",
+                    options: ["Unit Aritmetik dan Logik (ALU)", "Unit Kawalan (CU)", "Daftar (Register)", "Ingatan Utama (RAM)"],
+                    answer: 0,
+                    exp: "ALU bertanggungjawab melaksanakan semua pengiraan matematik dan perbandingan logik di dalam CPU."
+                },
+                {
+                    q: "Perhatikan pernyataan PHP bagi operasi fail teks berikut:\n$f = fopen(\"LogMasuk.txt\", \"a\");\nApakah fungsi mod capaian \"a\" dalam kod tersebut?",
+                    options: [
+                        "Membuka fail untuk ditulis/ditambah data baharu bermula di akhir fail (append)",
+                        "Membuka fail untuk dibaca sahaja (read-only)",
+                        "Memadamkan keseluruhan kandungan fail dan menutupnya",
+                        "Menukar nama fail kepada LogMasuk.html"
+                    ],
+                    answer: 0,
+                    exp: "Mod 'a' (append) membuka fail untuk menulis data tambahan di bahagian akhir fail tanpa memadam kandungan sedia ada."
+                },
+                {
+                    q: "Laman web memaparkan laluan navigasi 'Utama > Kategori > Novel Melayu' di bahagian atas halaman supaya pengguna tahu lokasi semasa mereka. Teknik navigasi apakah ini?",
+                    options: ["Breadcrumbs", "Menu Drop-down", "Peta Laman (Site Map)", "Kotak Dialog Confirm"],
+                    answer: 0,
+                    exp: "Breadcrumbs menunjukkan jejak hierarki halaman semasa pengguna dalam struktur laman web."
+                },
+                {
+                    q: "Dalam aplikasi interaktif, pengguna dapat meneka apa yang akan terpapar pada skrin sebelum menekan sesuatu ikon atau butang. Prinsip asas reka bentuk interaktif manakah yang dipenuhi?",
+                    options: [
+                        "Kebolehan untuk menjangka (Predictability)",
+                        "Kebolehan membuat pemerhatian (Perceivability)",
+                        "Maklum balas (Feedback)",
+                        "Jenis persekitaran web yang dibina"
+                    ],
+                    answer: 0,
+                    exp: "Kebolehan untuk menjangka bermaksud pengguna dapat meramal hasil atau paparan seterusnya berdasarkan ikon dan aliran proses aplikasi."
+                },
+                {
+                    q: "Apakah tiga proses utama dalam Kitaran Mesin (Machine Cycle) di dalam Unit Pemprosesan Pusat (CPU) mengikut urutan yang betul?",
+                    options: [
+                        "Capai (Fetch) → Nyahkod (Decode) → Laksana (Execute)",
+                        "Nyahkod (Decode) → Capai (Fetch) → Laksana (Execute)",
+                        "Laksana (Execute) → Capai (Fetch) → Simpan (Store)",
+                        "Input → Proses → Output"
+                    ],
+                    answer: 0,
+                    exp: "CPU mencapai arahan daripada ingatan utama (Fetch), menyahkod arahan dalam Unit Kawalan (Decode), dan melaksanakannya dalam ALU (Execute)."
+                },
+                {
+                    q: "Diberi satu litar get logik dengan ungkapan Boolean F = A . B + A. Jika input A = 1 dan input B = 0, apakah nilai output F?",
+                    options: ["1", "0", "2", "Tidak sah"],
+                    answer: 0,
+                    exp: "F = (1 . 0) + 1 = 0 + 1 = 1."
+                },
+                {
+                    q: "Sebuah laman web kelihatan sempurna pada pelayar Google Chrome, tetapi beberapa animasi tidak dipaparkan apabila dibuka menggunakan pelayar lain. Prinsip reka bentuk laman web manakah yang perlu diberi perhatian?",
+                    options: [
+                        "Jenis persekitaran web yang dibina (keserasian pelayar dan peranti)",
+                        "Keseimbangan visual dan tipografi",
+                        "Pengesahsahihan data input borang",
+                        "Penyulitan Caesar Cipher"
+                    ],
+                    answer: 0,
+                    exp: "Prinsip jenis persekitaran web memastikan laman web serasi dilayari pada pelbagai jenis pelayar web (browser), sistem operasi dan saiz skrin peranti."
+                },
+                {
+                    q: "Dalam bahasa penskripan klien JavaScript, kotak pop-up manakah yang digunakan apabila pembangun ingin mendapatkan pengesahan 'OK' atau 'Cancel' daripada pengguna (contohnya window.confirm(\"Anda pasti?\"))?",
+                    options: ["Kotak Confirm", "Kotak Alert", "Kotak Prompt", "Kotak Input HTML"],
+                    answer: 0,
+                    exp: "Kotak confirm memaparkan mesej pengesahan dengan butang OK (mengembalikan nilai true) dan Cancel (mengembalikan nilai false)."
+                }
+            ]
+        };
 
-        // --- MODUL CABARAN INTERAKTIF ---
-        let currentChallengeHandler = null;
+        // --- SISTEM MODAL CABARAN OBJEKTIF INTERAKTIF ---
+        let currentTerm = null;
+        let currentAnswers = [];
 
-        function openTerminal(term) {
+        function openTerminalModal(term) {
             if (term.reqItems) {
                 const missing = term.reqItems.filter(id => !state.inventory.includes(id));
                 if (missing.length > 0) {
+                    const names = missing.map(id => collectibles.find(c => c.id === id)?.name).join(', ');
                     SoundFX.error();
-                    showToast(`Akses Disekat: ${term.reqText}`, 'warn');
+                    showToast(`Akses Disekat! Anda perlu mengumpul: ${names}`, 'warn');
                     return;
                 }
             }
             if (term.reqMission && !state.completedMissions[term.reqMission]) {
                 SoundFX.error();
-                showToast(`Akses Disekat: ${term.reqText}`, 'warn');
+                showToast(term.reqText, 'warn');
                 return;
             }
 
-            SoundFX.interact();
+            currentTerm = term;
             state.modalOpen = true;
-            document.getElementById('modal-tag').textContent = term.dskp;
+            SoundFX.interact();
+
+            const questions = dskpQuestionBank[term.missionKey] || [];
+            currentAnswers = new Array(questions.length).fill(null);
+
+            const modal = document.getElementById('challenge-modal');
+            document.getElementById('modal-tag').textContent = `${term.dskp} • ${questions.length} SOALAN OBJEKTIF`;
             document.getElementById('modal-title').textContent = term.title;
-            document.getElementById('modal-feedback').textContent = 'Laksanakan tindakan kejuruteraan di atas untuk mengesahkan modul.';
-            document.getElementById('modal-feedback').className = 'text-xs sm:text-sm font-medium text-slate-400';
-
-            document.getElementById('challenge-modal').classList.remove('hidden');
-
-            if (term.id === 'term_m1') loadMission1_Strategi();
-            else if (term.id === 'term_m2') loadMission2_Algoritma();
-            else if (term.id === 'term_m3') loadMission3_ERDKeys();
-            else if (term.id === 'term_m4') loadMission4_Normalisasi();
-            else if (term.id === 'term_m5') loadMission5_IMK();
-        }
-
-        function closeChallengeModal() {
-            state.modalOpen = false;
-            document.getElementById('challenge-modal').classList.add('hidden');
-        }
-
-        function completeMission(missionKey, rewardMsg) {
-            const wasAlreadyDone = state.completedMissions[missionKey];
-            state.completedMissions[missionKey] = true;
-            SoundFX.success();
-
             const fb = document.getElementById('modal-feedback');
-            fb.textContent = `✓ BERJAYA! ${rewardMsg}`;
-            fb.className = 'text-xs sm:text-sm font-bold text-emerald-400';
+            fb.className = 'text-xs sm:text-sm font-medium text-slate-400 flex-1';
+            fb.textContent = `Sila jawab semua ${questions.length} soalan objektif di bawah dengan tepat untuk mengaktifkan modul sistem.`;
 
-            if (state.completedMissions.m1_strategi && state.completedMissions.m2_algoritma && !state.doorsOpen.zone2) {
-                state.doorsOpen.zone2 = true;
-                setTimeout(() => {
-                    SoundFX.unlock();
-                    showToast('🔓 PINTU ZON 2 (PANGKALAN DATA) TELAH DIBUKA!', 'success');
-                }, 400);
-            }
-            if (state.completedMissions.m3_erd_keys && state.completedMissions.m4_normalisasi && !state.doorsOpen.zone3) {
-                state.doorsOpen.zone3 = true;
-                setTimeout(() => {
-                    SoundFX.unlock();
-                    showToast('🔓 PINTU ZON 3 (REKA BENTUK INTERAKSI) TELAH DIBUKA!', 'success');
-                }, 400);
-            }
-
-            updateHUD();
-            syncProgressToTeacher(false); // Hantar kemajuan secara automatik ke Google Sheets guru
-            if (!wasAlreadyDone) {
-                showToast(rewardMsg, 'success');
-            }
-
-            const allCompleted = Object.values(state.completedMissions).every(Boolean);
-
-            // Tutup paparan cabaran secara automatik selepas 3 saat
-            setTimeout(() => {
-                if (state.modalOpen) {
-                    closeChallengeModal();
-                }
-                if (allCompleted && !wasAlreadyDone) {
-                    showVictoryScreen();
-                }
-            }, 3000);
+            renderQuizChallenge(questions);
+            modal.classList.remove('hidden');
         }
 
-        function formatElapsedDuration(totalSeconds) {
-            const mins = Math.floor(totalSeconds / 60);
-            const secs = totalSeconds % 60;
-            if (mins > 0) {
-                return `${mins} minit ${secs} saat`;
-            }
-            return `${secs} saat`;
-        }
-
-        function showVictoryScreen() {
-            const elapsedSec = state.student.startTime
-                ? Math.max(1, Math.round((Date.now() - state.student.startTime) / 1000))
-                : 0;
-            document.getElementById('victory-student-msg').textContent =
-                `Tahniah ${state.student.name} (${state.student.className}), anda berjaya menyelesaikan keseluruhan permainan ini dan permainan telah tamat!`;
-            document.getElementById('victory-time-taken').textContent = formatElapsedDuration(elapsedSec);
-            SoundFX.success();
-            document.getElementById('victory-modal').classList.remove('hidden');
-        }
-
-        function loadMission1_Strategi() {
+        function renderQuizChallenge(questions) {
             const body = document.getElementById('modal-body');
-            const correctSteps = [
-                { id: 's1', text: '1. Kumpul dan analisa data gangguan pelayan' },
-                { id: 's2', text: '2. Tentukan punca sebenar masalah sistem' },
-                { id: 's3', text: '3. Jana idea untuk menghapuskan halangan rangkaian' },
-                { id: 's4', text: '4. Jana penyelesaian & tentukan tindakan terbaik' },
-                { id: 's5', text: '5. Laksanakan penyelesaian pada modul teras' },
-                { id: 's6', text: '6. Buat penilaian keberkesanan & penambahbaikan' }
-            ];
+            const letters = ['A', 'B', 'C', 'D'];
 
-            let currentOrder = [correctSteps[3], correctSteps[0], correctSteps[5], correctSteps[1], correctSteps[4], correctSteps[2]];
-
-            function renderList() {
-                body.innerHTML = `
-                    <p class="text-slate-300 text-xs sm:text-sm">
-                        <strong class="text-sky-300">Tindakan Pemain:</strong> Susun semula blok aliran kerja di bawah mengikut urutan <strong>Proses Penyelesaian Masalah (1.1.3)</strong> yang tepat menggunakan butang anak panah <strong>▲ / ▼</strong>.
-                    </p>
-                    <div id="m1-list" class="space-y-2 mt-3">
-                        ${currentOrder.map((step, idx) => `
-                            <div class="code-block p-3 rounded-xl flex items-center justify-between gap-2 border border-slate-700">
-                                <div class="flex items-center gap-3">
-                                    <span class="w-6 h-6 rounded-md bg-sky-500/20 text-sky-300 font-cyber font-bold text-xs flex items-center justify-center border border-sky-500/40">
-                                        #${idx + 1}
-                                    </span>
-                                    <span class="text-xs sm:text-sm font-medium text-slate-100">${step.text.replace(/^\d+\.\s/, '')}</span>
-                                </div>
-                                <div class="flex items-center gap-1 shrink-0">
-                                    <button data-idx="${idx}" data-dir="-1" class="m1-move px-2.5 py-1 rounded bg-slate-800 hover:bg-sky-600 text-white text-xs font-bold ${idx === 0 ? 'opacity-30 pointer-events-none' : ''}">▲</button>
-                                    <button data-idx="${idx}" data-dir="1" class="m1-move px-2.5 py-1 rounded bg-slate-800 hover:bg-sky-600 text-white text-xs font-bold ${idx === currentOrder.length - 1 ? 'opacity-30 pointer-events-none' : ''}">▼</button>
-                                </div>
+            body.innerHTML = `
+                <div class="bg-sky-950/40 border border-sky-500/30 rounded-xl p-3 flex items-center justify-between text-xs text-sky-200">
+                    <span>📌 <strong>Arahan:</strong> Pilih satu jawapan objektif (A, B, C atau D) bagi setiap soalan.</span>
+                    <span id="quiz-progress-badge" class="font-cyber font-bold px-2.5 py-1 rounded bg-slate-900 text-sky-300 border border-sky-500/40">Dijawab: 0/${questions.length}</span>
+                </div>
+                <div class="space-y-4">
+                    ${questions.map((item, qIdx) => `
+                        <div id="q-card-${qIdx}" class="p-4 rounded-xl bg-slate-950 border border-slate-800 space-y-2.5 transition">
+                            <div class="flex items-start gap-2.5">
+                                <span class="px-2 py-0.5 rounded bg-sky-500/20 text-sky-300 font-cyber font-bold text-xs shrink-0 mt-0.5">S${qIdx + 1}</span>
+                                <p class="text-xs sm:text-sm text-white font-medium whitespace-pre-line leading-relaxed">${item.q}</p>
                             </div>
-                        `).join('')}
-                    </div>
-                `;
-
-                body.querySelectorAll('.m1-move').forEach(btn => {
-                    btn.addEventListener('click', () => {
-                        const idx = parseInt(btn.dataset.idx);
-                        const dir = parseInt(btn.dataset.dir);
-                        const target = idx + dir;
-                        if (target >= 0 && target < currentOrder.length) {
-                            [currentOrder[idx], currentOrder[target]] = [currentOrder[target], currentOrder[idx]];
-                            SoundFX.interact();
-                            renderList();
-                        }
-                    });
-                });
-            }
-
-            renderList();
-
-            currentChallengeHandler = {
-                reset: () => loadMission1_Strategi(),
-                verify: () => {
-                    const isCorrect = currentOrder.every((item, i) => item.id === correctSteps[i].id);
-                    if (isCorrect) {
-                        completeMission('m1_strategi', 'Aliran Proses Penyelesaian Masalah (1.1.3) disahkan!');
-                    } else {
-                        SoundFX.error();
-                        const fb = document.getElementById('modal-feedback');
-                        fb.textContent = '✗ Urutan masih belum tepat. Mulakan dengan pengumpulan data dan akhiri dengan penilaian/penambahbaikan.';
-                        fb.className = 'text-xs sm:text-sm font-semibold text-rose-400';
-                    }
-                }
-            };
-        }
-
-        function loadMission2_Algoritma() {
-            const body = document.getElementById('modal-body');
-            body.innerHTML = `
-                <p class="text-slate-300 text-xs sm:text-sm">
-                    <strong class="text-amber-300">Tindakan Pemain:</strong> Sistem pengiraan tenaga pelayan mempunyai dua tugasan kejuruteraan: (A) Lakukan surihan nilai pemboleh ubah (<em>Trace Table</em>) pada gelung, dan (B) Baiki ralat logik serta sintaks pada kod kawalan.
-                </p>
-
-                <div class="bg-slate-950 border border-slate-800 rounded-xl p-4 font-mono text-xs sm:text-sm text-sky-200 space-y-1">
-                    <div class="text-slate-500">// Atur cara mengira jumlah tenaga 3 teras pemproses</div>
-                    <div><span class="text-purple-400">int</span> jumlah = 2;</div>
-                    <div><span class="text-purple-400">for</span> (<span class="text-purple-400">int</span> i = 1; i &lt;= 3; i++) {</div>
-                    <div class="pl-5">jumlah = jumlah + (i * 3);</div>
-                    <div>}</div>
-                </div>
-
-                <div class="bg-slate-800/60 border border-slate-700 rounded-xl p-4 space-y-3">
-                    <h4 class="font-cyber font-bold text-amber-300 text-xs sm:text-sm">BAHAGIAN A: SURIHAN PEMBOLEH UBAH (1.2.4)</h4>
-                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                        <div>
-                            <label class="block text-xs text-slate-300 mb-1">Nilai <code>jumlah</code> selepas lelaran <strong>i = 2</strong>:</label>
-                            <input id="m2-trace-i2" type="number" placeholder="Masukkan nombor..." class="w-full px-3 py-2 rounded-lg bg-slate-950 border border-slate-600 text-white font-mono text-sm focus:border-sky-400 focus:outline-none">
-                        </div>
-                        <div>
-                            <label class="block text-xs text-slate-300 mb-1">Nilai akhir <code>jumlah</code> selepas gelung tamat (<strong>i = 3</strong>):</label>
-                            <input id="m2-trace-final" type="number" placeholder="Masukkan nombor..." class="w-full px-3 py-2 rounded-lg bg-slate-950 border border-slate-600 text-white font-mono text-sm focus:border-sky-400 focus:outline-none">
-                        </div>
-                    </div>
-                </div>
-
-                <div class="bg-slate-800/60 border border-slate-700 rounded-xl p-4 space-y-3">
-                    <h4 class="font-cyber font-bold text-sky-300 text-xs sm:text-sm">BAHAGIAN B: BAIKI RALAT KOD PENAPIS SUHU (1.5.2)</h4>
-                    <p class="text-xs text-slate-300">Syarat sistem: Amaran suhu hanya aktif apabila <code>suhu</code> melebihi <strong>80</strong> DAN status sistem adalah <code>true</code>.</p>
-                    <div class="bg-slate-950 p-3 rounded-lg font-mono text-xs sm:text-sm flex flex-wrap items-center gap-2 border border-slate-800">
-                        <span class="text-purple-400">if</span> (suhu
-                        <select id="m2-bug-op1" class="bg-slate-800 border border-amber-400/60 rounded px-2 py-1 text-amber-300 font-bold">
-                            <option value="<">&lt;</option>
-                            <option value="==">==</option>
-                            <option value=">">&gt;</option>
-                        </select>
-                        80
-                        <select id="m2-bug-op2" class="bg-slate-800 border border-amber-400/60 rounded px-2 py-1 text-amber-300 font-bold">
-                            <option value="||">|| (ATAU)</option>
-                            <option value="&&">&amp;&amp; (DAN)</option>
-                            <option value="!">! (TAK)</option>
-                        </select>
-                        sistemAktif == <span class="text-emerald-400">true</span>)
-                        <select id="m2-bug-syntax" class="bg-slate-800 border border-amber-400/60 rounded px-2 py-1 text-amber-300 font-bold">
-                            <option value=";">; (Ralat Sintaks)</option>
-                            <option value="{">{ (Buka Blok)</option>
-                        </select>
-                    </div>
-                </div>
-            `;
-
-            currentChallengeHandler = {
-                reset: () => loadMission2_Algoritma(),
-                verify: () => {
-                    const valI2 = parseInt(document.getElementById('m2-trace-i2').value);
-                    const valFinal = parseInt(document.getElementById('m2-trace-final').value);
-                    const op1 = document.getElementById('m2-bug-op1').value;
-                    const op2 = document.getElementById('m2-bug-op2').value;
-                    const syn = document.getElementById('m2-bug-syntax').value;
-
-                    const fb = document.getElementById('modal-feedback');
-                    if (valI2 !== 11 || valFinal !== 20) {
-                        SoundFX.error();
-                        fb.textContent = '✗ Semak semula surihan Bahagian A: Mula=2 → i=1 (2+3=5) → i=2 (5+6=?) → i=3.';
-                        fb.className = 'text-xs sm:text-sm font-semibold text-rose-400';
-                        return;
-                    }
-                    if (op1 !== '>' || op2 !== '&&' || syn !== '{') {
-                        SoundFX.error();
-                        fb.textContent = '✗ Bahagian B masih mengandungi ralat logik/sintaks. Pastikan operator melebihi (>), DAN (&&), serta blok { digunakan.';
-                        fb.className = 'text-xs sm:text-sm font-semibold text-rose-400';
-                        return;
-                    }
-
-                    completeMission('m2_algoritma', 'Algoritma & Nyahpepijat Kod (1.2.4 & 1.5.2) berjaya! Pintu Zon 2 dibuka.');
-                }
-            };
-        }
-
-        function loadMission3_ERDKeys() {
-            const body = document.getElementById('modal-body');
-            body.innerHTML = `
-                <p class="text-slate-300 text-xs sm:text-sm">
-                    <strong class="text-emerald-300">Tindakan Pemain:</strong> Tetapkan jenis kekunci (<span class="text-amber-300 font-bold">PK</span> = Kunci Primer, <span class="text-sky-300 font-bold">FK</span> = Kunci Asing, atau <span class="text-slate-400">Atribut Biasa</span>) bagi setiap medan dalam dua jadual hubungan berikut untuk mengelakkan kelewahan data.
-                </p>
-
-                <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mt-2">
-                    <div class="bg-slate-950 border border-emerald-500/40 rounded-xl p-4 space-y-2.5">
-                        <div class="font-cyber font-bold text-emerald-400 border-b border-slate-800 pb-1.5 flex justify-between">
-                            <span>JADUAL: PELAJAR</span>
-                            <span class="text-xs text-slate-400">Entiti 1</span>
-                        </div>
-                        <div class="flex items-center justify-between gap-2 text-xs sm:text-sm">
-                            <span class="font-mono text-white">No_Matrik</span>
-                            <select id="k-pelajar-matrik" class="bg-slate-800 border border-slate-600 rounded-lg px-2.5 py-1 text-white">
-                                <option value="NONE">Atribut Biasa</option>
-                                <option value="PK">Kunci Primer (PK)</option>
-                                <option value="FK">Kunci Asing (FK)</option>
-                            </select>
-                        </div>
-                        <div class="flex items-center justify-between gap-2 text-xs sm:text-sm">
-                            <span class="font-mono text-white">Nama_Pelajar</span>
-                            <select id="k-pelajar-nama" class="bg-slate-800 border border-slate-600 rounded-lg px-2.5 py-1 text-white">
-                                <option value="NONE">Atribut Biasa</option>
-                                <option value="PK">Kunci Primer (PK)</option>
-                                <option value="FK">Kunci Asing (FK)</option>
-                            </select>
-                        </div>
-                        <div class="flex items-center justify-between gap-2 text-xs sm:text-sm">
-                            <span class="font-mono text-white">Kelas</span>
-                            <select id="k-pelajar-kelas" class="bg-slate-800 border border-slate-600 rounded-lg px-2.5 py-1 text-white">
-                                <option value="NONE">Atribut Biasa</option>
-                                <option value="PK">Kunci Primer (PK)</option>
-                                <option value="FK">Kunci Asing (FK)</option>
-                            </select>
-                        </div>
-                    </div>
-
-                    <div class="bg-slate-950 border border-sky-500/40 rounded-xl p-4 space-y-2.5">
-                        <div class="font-cyber font-bold text-sky-400 border-b border-slate-800 pb-1.5 flex justify-between">
-                            <span>JADUAL: PINJAMAN</span>
-                            <span class="text-xs text-slate-400">Entiti 2 (Banyak)</span>
-                        </div>
-                        <div class="flex items-center justify-between gap-2 text-xs sm:text-sm">
-                            <span class="font-mono text-white">ID_Pinjaman</span>
-                            <select id="k-pinjam-id" class="bg-slate-800 border border-slate-600 rounded-lg px-2.5 py-1 text-white">
-                                <option value="NONE">Atribut Biasa</option>
-                                <option value="PK">Kunci Primer (PK)</option>
-                                <option value="FK">Kunci Asing (FK)</option>
-                            </select>
-                        </div>
-                        <div class="flex items-center justify-between gap-2 text-xs sm:text-sm">
-                            <span class="font-mono text-white">No_Matrik</span>
-                            <select id="k-pinjam-matrik" class="bg-slate-800 border border-slate-600 rounded-lg px-2.5 py-1 text-white">
-                                <option value="NONE">Atribut Biasa</option>
-                                <option value="PK">Kunci Primer (PK)</option>
-                                <option value="FK">Kunci Asing (FK)</option>
-                            </select>
-                        </div>
-                        <div class="flex items-center justify-between gap-2 text-xs sm:text-sm">
-                            <span class="font-mono text-white">Tarikh_Pinjam</span>
-                            <select id="k-pinjam-tarikh" class="bg-slate-800 border border-slate-600 rounded-lg px-2.5 py-1 text-white">
-                                <option value="NONE">Atribut Biasa</option>
-                                <option value="PK">Kunci Primer (PK)</option>
-                                <option value="FK">Kunci Asing (FK)</option>
-                            </select>
-                        </div>
-                    </div>
-                </div>
-            `;
-
-            currentChallengeHandler = {
-                reset: () => loadMission3_ERDKeys(),
-                verify: () => {
-                    const ok =
-                        document.getElementById('k-pelajar-matrik').value === 'PK' &&
-                        document.getElementById('k-pelajar-nama').value === 'NONE' &&
-                        document.getElementById('k-pelajar-kelas').value === 'NONE' &&
-                        document.getElementById('k-pinjam-id').value === 'PK' &&
-                        document.getElementById('k-pinjam-matrik').value === 'FK' &&
-                        document.getElementById('k-pinjam-tarikh').value === 'NONE';
-
-                    if (ok) {
-                        completeMission('m3_erd_keys', 'Skema Kunci Primer & Kunci Asing (2.2.2) berjaya dipautkan!');
-                    } else {
-                        SoundFX.error();
-                        const fb = document.getElementById('modal-feedback');
-                        fb.textContent = '✗ Konfigurasi kekunci tidak sah. Ingat: No_Matrik unik dalam PELAJAR (PK), tetapi merujuk semula dalam PINJAMAN (FK).';
-                        fb.className = 'text-xs sm:text-sm font-semibold text-rose-400';
-                    }
-                }
-            };
-        }
-
-        function loadMission4_Normalisasi() {
-            const body = document.getElementById('modal-body');
-            const fields = [
-                { id: 'ID_Tempahan', target: 'TEMPAHAN', desc: 'Kunci Primer transaksi tempahan' },
-                { id: 'ID_Pelanggan', target: 'TEMPAHAN', desc: 'Kunci Asing merujuk pelanggan' },
-                { id: 'Kod_Bilik', target: 'BILIK', desc: 'Penentu utama maklumat bilik' },
-                { id: 'Nama_Bilik', target: 'BILIK', desc: 'Bergantung secara transitif kepada Kod_Bilik' },
-                { id: 'Kadar_Sewa', target: 'BILIK', desc: 'Bergantung secara transitif kepada Kod_Bilik' }
-            ];
-
-            body.innerHTML = `
-                <p class="text-slate-300 text-xs sm:text-sm">
-                    <strong class="text-emerald-300">Tindakan Pemain:</strong> Jadual <code>TEMPAHAN</code> di bawah berada dalam tahap <strong>2NF</strong> tetapi melanggar <strong>3NF</strong> kerana wujud <em>kebergantungan fungsi transitif</em>. Agihkan medan berikut ke jadual yang betul untuk mencapai <strong>3NF</strong>!
-                </p>
-
-                <div class="bg-slate-950 border border-slate-800 rounded-xl p-3 font-mono text-xs text-amber-300">
-                    Skema 2NF Asal: TEMPAHAN (<u>ID_Tempahan</u>, ID_Pelanggan, Kod_Bilik, Nama_Bilik, Kadar_Sewa)
-                </div>
-
-                <div class="space-y-2.5">
-                    ${fields.map(f => `
-                        <div class="bg-slate-800/70 border border-slate-700 rounded-xl p-3 flex flex-wrap items-center justify-between gap-2">
-                            <div>
-                                <span class="font-mono font-bold text-white text-xs sm:text-sm">${f.id}</span>
-                                <span class="block text-[11px] text-slate-400">${f.desc}</span>
+                            <div class="grid grid-cols-1 gap-2 pt-1">
+                                ${item.options.map((opt, optIdx) => `
+                                    <button type="button" data-q="${qIdx}" data-opt="${optIdx}" class="quiz-opt-btn text-left p-2.5 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-700 text-xs sm:text-sm text-slate-200 flex items-start gap-2.5 transition">
+                                        <span class="w-6 h-6 rounded-md bg-slate-800 border border-slate-600 flex items-center justify-center font-cyber font-bold text-xs text-sky-300 shrink-0">${letters[optIdx]}</span>
+                                        <span class="flex-1 pt-0.5">${opt}</span>
+                                    </button>
+                                `).join('')}
                             </div>
-                            <select data-field="${f.id}" class="m4-select bg-slate-950 border border-emerald-500/50 rounded-lg px-3 py-1.5 text-xs sm:text-sm text-emerald-300 font-semibold">
-                                <option value="TEMPAHAN">Kekal dalam Jadual TEMPAHAN</option>
-                                <option value="BILIK">Pindah ke Jadual Baharu BILIK</option>
-                            </select>
+                            <div id="q-exp-${qIdx}" class="hidden text-xs p-2.5 rounded-lg bg-slate-900/90 border border-slate-700 text-slate-300"></div>
                         </div>
                     `).join('')}
                 </div>
             `;
 
-            currentChallengeHandler = {
-                reset: () => loadMission4_Normalisasi(),
-                verify: () => {
-                    const selects = body.querySelectorAll('.m4-select');
-                    let allCorrect = true;
-                    selects.forEach(sel => {
-                        const fName = sel.dataset.field;
-                        const expected = fields.find(x => x.id === fName).target;
-                        if (sel.value !== expected) allCorrect = false;
+            body.querySelectorAll('.quiz-opt-btn').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    const qIdx = parseInt(btn.dataset.q, 10);
+                    const optIdx = parseInt(btn.dataset.opt, 10);
+                    currentAnswers[qIdx] = optIdx;
+
+                    // Kemas kini gaya pilihan bagi soalan tersebut
+                    const card = document.getElementById(`q-card-${qIdx}`);
+                    card.classList.remove('border-rose-500', 'border-emerald-500');
+                    card.classList.add('border-sky-500/50');
+                    document.getElementById(`q-exp-${qIdx}`).classList.add('hidden');
+
+                    card.querySelectorAll('.quiz-opt-btn').forEach(b => {
+                        const bOpt = parseInt(b.dataset.opt, 10);
+                        const badge = b.querySelector('span:first-child');
+                        if (bOpt === optIdx) {
+                            b.className = 'quiz-opt-btn text-left p-2.5 rounded-lg bg-sky-900/50 border border-sky-400 text-xs sm:text-sm text-white flex items-start gap-2.5 transition shadow-md';
+                            badge.className = 'w-6 h-6 rounded-md bg-sky-500 border border-sky-300 flex items-center justify-center font-cyber font-bold text-xs text-slate-950 shrink-0';
+                        } else {
+                            b.className = 'quiz-opt-btn text-left p-2.5 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-700 text-xs sm:text-sm text-slate-200 flex items-start gap-2.5 transition';
+                            badge.className = 'w-6 h-6 rounded-md bg-slate-800 border border-slate-600 flex items-center justify-center font-cyber font-bold text-xs text-sky-300 shrink-0';
+                        }
                     });
 
-                    if (allCorrect) {
-                        completeMission('m4_normalisasi', 'Penormalan 3NF (2.2.6) selesai! Kelewahan data dihapuskan & Pintu Zon 3 dibuka.');
-                    } else {
-                        SoundFX.error();
-                        const fb = document.getElementById('modal-feedback');
-                        fb.textContent = '✗ Masih terdapat kebergantungan transitif. Pastikan Kod_Bilik, Nama_Bilik dan Kadar_Sewa diasingkan ke jadual BILIK.';
-                        fb.className = 'text-xs sm:text-sm font-semibold text-rose-400';
-                    }
-                }
-            };
-        }
-
-        function loadMission5_IMK() {
-            const body = document.getElementById('modal-body');
-            body.innerHTML = `
-                <p class="text-slate-300 text-xs sm:text-sm">
-                    <strong class="text-purple-300">Tindakan Pemain:</strong> Laraskan 4 parameter reka bentuk di sebelah kiri sehingga pratonton portal di sebelah kanan memenuhi <strong>Prinsip Reka Bentuk Interaktif (3.1.2)</strong>!
-                </p>
-
-                <div class="grid grid-cols-1 md:grid-cols-2 gap-4 items-stretch">
-                    <div class="bg-slate-800/70 border border-slate-700 rounded-xl p-4 space-y-3 text-xs sm:text-sm">
-                        <div>
-                            <label class="block text-purple-300 font-semibold mb-1">1. Kontras Warna Latar & Teks (Kebolehbacaan):</label>
-                            <select id="imk-contrast" class="w-full bg-slate-950 border border-slate-600 rounded-lg px-2.5 py-1.5 text-white">
-                                <option value="low">Teks Kelabu Cair atas Latar Putih (Kontras Rendah)</option>
-                                <option value="high">Teks Gelap/Putih Kontras Tinggi (Jelas Dibaca)</option>
-                            </select>
-                        </div>
-                        <div>
-                            <label class="block text-purple-300 font-semibold mb-1">2. Label Butang Tindakan (Kebolehan Menjangka):</label>
-                            <select id="imk-label" class="w-full bg-slate-950 border border-slate-600 rounded-lg px-2.5 py-1.5 text-white">
-                                <option value="vague">"Klik Sini / OK" (Kabur)</option>
-                                <option value="clear">"Hantar Borang Pendaftaran" (Eksplisit)</option>
-                            </select>
-                        </div>
-                        <div>
-                            <label class="block text-purple-300 font-semibold mb-1">3. Pilihan Pemulihan Kesilapan (Boleh Dipulihkan):</label>
-                            <select id="imk-undo" class="w-full bg-slate-950 border border-slate-600 rounded-lg px-2.5 py-1.5 text-white">
-                                <option value="none">Tiada Butang Batal / Set Semula</option>
-                                <option value="with_undo">Sertakan Butang "Batal / Set Semula"</option>
-                            </select>
-                        </div>
-                        <div>
-                            <label class="block text-purple-300 font-semibold mb-1">4. Maklum Balas Sistem (Feedback):</label>
-                            <select id="imk-feedback" class="w-full bg-slate-950 border border-slate-600 rounded-lg px-2.5 py-1.5 text-white">
-                                <option value="silent">Senyap tanpa status pengesahan</option>
-                                <option value="toast">Papar Status & Mesej Pengesahan Segera</option>
-                            </select>
-                        </div>
-                    </div>
-
-                    <div id="imk-preview-box" class="rounded-xl p-4 border-2 border-purple-500/40 flex flex-col justify-between transition-all duration-300 bg-slate-100 text-slate-400">
-                        <div>
-                            <div class="text-[10px] uppercase tracking-wider font-bold opacity-70 mb-1">PRATONTON LANGSUNG SKRIN</div>
-                            <h4 id="prev-title" class="font-bold text-base mb-2">Portal Daftar Aktiviti Kokurikulum</h4>
-                            <div class="space-y-2 text-xs">
-                                <div class="p-2 rounded border border-current/20">Nama Penuh: ${state.student.name}</div>
-                                <div class="p-2 rounded border border-current/20">Sekolah: ${state.student.className}</div>
-                            </div>
-                        </div>
-
-                        <div class="mt-4 space-y-2">
-                            <div class="flex flex-wrap gap-2">
-                                <button id="prev-btn-submit" type="button" class="px-3 py-1.5 rounded-lg bg-purple-600 text-white font-semibold text-xs">
-                                    Klik Sini / OK
-                                </button>
-                                <button id="prev-btn-cancel" type="button" class="hidden px-3 py-1.5 rounded-lg border border-current/40 font-semibold text-xs">
-                                    Batal / Set Semula
-                                </button>
-                            </div>
-                            <div id="prev-status" class="hidden text-[11px] font-semibold text-emerald-400 bg-emerald-950/60 border border-emerald-500/40 rounded-lg px-2.5 py-1.5">
-                                ✓ Pendaftaran berjaya direkodkan!
-                            </div>
-                        </div>
-                    </div>
-                </div>
-            `;
-
-            function updatePreview() {
-                const contrast = document.getElementById('imk-contrast').value;
-                const label = document.getElementById('imk-label').value;
-                const undo = document.getElementById('imk-undo').value;
-                const fbMode = document.getElementById('imk-feedback').value;
-
-                const box = document.getElementById('imk-preview-box');
-                box.className = contrast === 'high'
-                    ? 'rounded-xl p-4 border-2 border-emerald-400 flex flex-col justify-between transition-all duration-300 bg-slate-950 text-white shadow-lg'
-                    : 'rounded-xl p-4 border-2 border-rose-500/40 flex flex-col justify-between transition-all duration-300 bg-slate-100 text-slate-400';
-
-                document.getElementById('prev-btn-submit').textContent =
-                    label === 'clear' ? 'Hantar Borang Pendaftaran' : 'Klik Sini / OK';
-
-                const cancelBtn = document.getElementById('prev-btn-cancel');
-                if (undo === 'with_undo') cancelBtn.classList.remove('hidden');
-                else cancelBtn.classList.add('hidden');
-
-                const statusEl = document.getElementById('prev-status');
-                if (fbMode === 'toast') statusEl.classList.remove('hidden');
-                else statusEl.classList.add('hidden');
-            }
-
-            ['imk-contrast', 'imk-label', 'imk-undo', 'imk-feedback'].forEach(id => {
-                document.getElementById(id).addEventListener('change', () => {
+                    const answeredCount = currentAnswers.filter(a => a !== null).length;
+                    document.getElementById('quiz-progress-badge').textContent = `Dijawab: ${answeredCount}/${questions.length}`;
                     SoundFX.interact();
-                    updatePreview();
                 });
             });
-            updatePreview();
-
-            currentChallengeHandler = {
-                reset: () => loadMission5_IMK(),
-                verify: () => {
-                    const ok =
-                        document.getElementById('imk-contrast').value === 'high' &&
-                        document.getElementById('imk-label').value === 'clear' &&
-                        document.getElementById('imk-undo').value === 'with_undo' &&
-                        document.getElementById('imk-feedback').value === 'toast';
-
-                    if (ok) {
-                        completeMission('m5_imk_ui', 'Prototaip Skrin IMK (3.2.2) lulus semua prinsip kebolehgunaan! Anda kini ARKITEK SIBER UTAMA!');
-                    } else {
-                        SoundFX.error();
-                        const fb = document.getElementById('modal-feedback');
-                        fb.textContent = '✗ Prototaip belum mematuhi semua prinsip IMK (Kontras tinggi, label jelas, butang batal & maklum balas segera).';
-                        fb.className = 'text-xs sm:text-sm font-semibold text-rose-400';
-                    }
-                }
-            };
         }
 
-        // --- PENDENGAR ACARA ---
+        function verifyChallenge() {
+            if (!currentTerm) return;
+            const questions = dskpQuestionBank[currentTerm.missionKey] || [];
+            const fb = document.getElementById('modal-feedback');
+
+            const unanswered = currentAnswers.findIndex(a => a === null);
+            if (unanswered !== -1) {
+                SoundFX.error();
+                fb.className = 'text-xs sm:text-sm font-semibold text-amber-400 flex-1';
+                fb.textContent = `⚠️ Sila jawab semua soalan terlebih dahulu (Soalan S${unanswered + 1} belum dijawab).`;
+                document.getElementById(`q-card-${unanswered}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                return;
+            }
+
+            let correctCount = 0;
+            let firstWrongIdx = -1;
+
+            questions.forEach((item, idx) => {
+                const card = document.getElementById(`q-card-${idx}`);
+                const expBox = document.getElementById(`q-exp-${idx}`);
+                const isCorrect = currentAnswers[idx] === item.answer;
+
+                if (isCorrect) {
+                    correctCount++;
+                    card.className = 'p-4 rounded-xl bg-emerald-950/20 border border-emerald-500/60 space-y-2.5 transition';
+                    expBox.className = 'text-xs p-2.5 rounded-lg bg-emerald-950/60 border border-emerald-500/40 text-emerald-200';
+                    expBox.innerHTML = `✅ <strong>Tepat!</strong> ${item.exp}`;
+                } else {
+                    if (firstWrongIdx === -1) firstWrongIdx = idx;
+                    card.className = 'p-4 rounded-xl bg-rose-950/25 border border-rose-500 space-y-2.5 transition';
+                    expBox.className = 'text-xs p-2.5 rounded-lg bg-rose-950/60 border border-rose-500/40 text-rose-200';
+                    expBox.innerHTML = `❌ <strong>Kurang tepat.</strong> Pembayang: ${item.exp}`;
+                }
+            });
+
+            if (correctCount === questions.length) {
+                SoundFX.success();
+                fb.className = 'text-xs sm:text-sm font-bold text-emerald-400 flex-1';
+                fb.textContent = `✅ CEMERLANG! Semua ${questions.length}/${questions.length} soalan objektif dijawab dengan tepat!`;
+
+                state.completedMissions[currentTerm.missionKey] = true;
+
+                if (currentTerm.missionKey === 'm2_algoritma' && !state.doorsOpen.zone2) {
+                    state.doorsOpen.zone2 = true;
+                    setTimeout(() => {
+                        SoundFX.unlock();
+                        showToast('🔓 Pintu Keselamatan Zon 2 (Pangkalan Data) Telah Dibuka!', 'success');
+                    }, 400);
+                }
+                if (currentTerm.missionKey === 'm4_normalisasi' && !state.doorsOpen.zone3) {
+                    state.doorsOpen.zone3 = true;
+                    setTimeout(() => {
+                        SoundFX.unlock();
+                        showToast('🔓 Pintu Keselamatan Zon 3 (Studio IMK & UI) Telah Dibuka!', 'success');
+                    }, 400);
+                }
+
+                updateHUD();
+                syncProgressToTeacher(false);
+
+                // Semak jika semua 5 DSKP telah selesai untuk memaparkan skrin tamat & rekod masa
+                const allCompleted = Object.values(state.completedMissions).every(Boolean);
+                const finalTimeSec = state.student.startTime
+                    ? Math.max(1, Math.round((Date.now() - state.student.startTime) / 1000))
+                    : 0;
+
+                setTimeout(() => {
+                    closeTerminalModal();
+                    if (allCompleted) {
+                        showVictoryModal(finalTimeSec);
+                    }
+                }, 1300);
+            } else {
+                SoundFX.error();
+                fb.className = 'text-xs sm:text-sm font-semibold text-rose-400 flex-1';
+                fb.textContent = `❌ Skor semasa: ${correctCount}/${questions.length}. Sila betulkan soalan bertanda merah sebelum mengesahkan semula.`;
+                if (firstWrongIdx !== -1) {
+                    document.getElementById(`q-card-${firstWrongIdx}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                }
+            }
+        }
+
+        function showVictoryModal(totalSeconds) {
+            const mins = Math.floor(totalSeconds / 60);
+            const secs = totalSeconds % 60;
+            const formattedTime = mins > 0 ? `${mins} minit ${secs} saat (${totalSeconds}s)` : `${totalSeconds} saat`;
+
+            document.getElementById('victory-student-msg').textContent =
+                `Tahniah, ${state.student.name} (${state.student.className})! Anda telah berjaya menyelesaikan semua 5 modul DSKP Sains Komputer Tingkatan 4.`;
+            document.getElementById('victory-time-taken').textContent = formattedTime;
+            document.getElementById('victory-modal').classList.remove('hidden');
+            state.modalOpen = true;
+        }
+
+        function closeTerminalModal() {
+            document.getElementById('challenge-modal').classList.add('hidden');
+            state.modalOpen = false;
+            currentTerm = null;
+        }
+
+        function exportRecordsToCSV() {
+            const headers = ['Nama Murid', 'Nama Sekolah', 'Skor (%)', 'Misi Selesai', 'DSKP 1.1', 'DSKP 1.2/1.5', 'DSKP 2.2A', 'DSKP 2.2B', 'DSKP 3.2', 'Anugerah Guru', 'Masa (Saat)', 'Masa Kemas Kini'];
+            const rows = liveStudentRecords.map(r => [
+                `"${(r.nama || '').replace(/"/g, '""')}"`,
+                `"${(r.kelas || '').replace(/"/g, '""')}"`,
+                r.peratus || '0%',
+                r.misiSelesai || '0/5',
+                r.m1 || '-',
+                r.m2 || '-',
+                r.m3 || '-',
+                r.m4 || '-',
+                r.m5 || '-',
+                `"${(r.reward || 'Tiada').replace(/"/g, '""')}"`,
+                r.masaSaat || 0,
+                r.timestamp || '-'
+            ]);
+            const csvContent = 'data:text/csv;charset=utf-8,' + [headers.join(','), ...rows.map(e => e.join(','))].join('\n');
+            const encodedUri = encodeURI(csvContent);
+            const link = document.createElement('a');
+            link.setAttribute('href', encodedUri);
+            link.setAttribute('download', `Laporan_Misi_Siber_SK4_${new Date().toISOString().slice(0,10)}.csv`);
+            document.body.appendChild(link);
+            link.click();
+            link.remove();
+            showToast('Fail laporan CSV berjaya dimuat turun!', 'success');
+        }
+
+        // --- PENDAFTARAN ACARA KAWALAN ---
         window.addEventListener('keydown', (e) => {
             state.keys[e.code] = true;
-            if ((e.code === 'KeyE' || e.code === 'Space') && !state.modalOpen && state.activeInteractable) {
+            if ((e.code === 'KeyE' || e.code === 'Space' || e.code === 'Enter') && !state.modalOpen && state.activeInteractable) {
                 e.preventDefault();
-                openTerminal(state.activeInteractable);
+                openTerminalModal(state.activeInteractable);
             }
-            if (e.code === 'Escape' && state.modalOpen) closeChallengeModal();
+            if (e.code === 'Escape' && state.modalOpen) {
+                closeTerminalModal();
+            }
         });
-
         window.addEventListener('keyup', (e) => {
             state.keys[e.code] = false;
         });
 
-        document.querySelectorAll('#mobile-controls button[data-dir]').forEach(btn => {
+        document.querySelectorAll('.dpad-btn').forEach(btn => {
             const dir = btn.dataset.dir;
             const start = (e) => { e.preventDefault(); state.touchDir[dir] = true; };
             const end = (e) => { e.preventDefault(); state.touchDir[dir] = false; };
@@ -1676,21 +1922,23 @@
             btn.addEventListener('mouseleave', end);
         });
 
-        document.getElementById('btn-interact-action').addEventListener('click', () => {
-            if (state.activeInteractable) openTerminal(state.activeInteractable);
-        });
         document.getElementById('mobile-action-btn').addEventListener('click', () => {
-            if (state.activeInteractable) openTerminal(state.activeInteractable);
-            else showToast('Hampiri terminal bercahaya untuk mengaktifkan modul.', 'info');
+            if (!state.modalOpen && state.activeInteractable) {
+                openTerminalModal(state.activeInteractable);
+            } else {
+                showToast('Dekati terminal bercahaya untuk berinteraksi.', 'info');
+            }
         });
 
-        document.getElementById('btn-close-modal').addEventListener('click', closeChallengeModal);
+        document.getElementById('btn-interact-action').addEventListener('click', () => {
+            if (!state.modalOpen && state.activeInteractable) openTerminalModal(state.activeInteractable);
+        });
+
+        document.getElementById('btn-verify-challenge').addEventListener('click', verifyChallenge);
         document.getElementById('btn-reset-challenge').addEventListener('click', () => {
-            if (currentChallengeHandler) currentChallengeHandler.reset();
+            if (currentTerm) openTerminalModal(currentTerm);
         });
-        document.getElementById('btn-verify-challenge').addEventListener('click', () => {
-            if (currentChallengeHandler) currentChallengeHandler.verify();
-        });
+        document.getElementById('btn-close-modal').addEventListener('click', closeTerminalModal);
 
         document.getElementById('btn-start-game').addEventListener('click', () => {
             const nameVal = document.getElementById('input-student-name').value.trim();
@@ -1698,24 +1946,29 @@
             const errEl = document.getElementById('login-error');
 
             if (!nameVal || !classVal) {
-                SoundFX.error();
                 errEl.classList.remove('hidden');
+                SoundFX.error();
                 return;
             }
-
+            errEl.classList.add('hidden');
             state.student.name = nameVal;
             state.student.className = classVal;
             state.student.startTime = Date.now();
-            errEl.classList.add('hidden');
 
-            SoundFX.success();
             document.getElementById('intro-modal').classList.add('hidden');
+            SoundFX.success();
             updateHUD();
             syncProgressToTeacher(false);
+            showToast(`Selamat bertugas, ${nameVal} (${classVal})!`, 'info');
         });
 
-        document.getElementById('btn-sync-manual').addEventListener('click', () => {
-            syncProgressToTeacher(true);
+        document.getElementById('btn-sync-manual').addEventListener('click', () => syncProgressToTeacher(true));
+
+        document.getElementById('btn-guide').addEventListener('click', () => {
+            document.getElementById('guide-modal').classList.remove('hidden');
+        });
+        document.getElementById('btn-close-guide').addEventListener('click', () => {
+            document.getElementById('guide-modal').classList.add('hidden');
         });
 
         document.getElementById('btn-teacher-panel').addEventListener('click', () => {
@@ -1726,52 +1979,41 @@
             renderTeacherTable();
             document.getElementById('teacher-modal').classList.remove('hidden');
         });
-        document.getElementById('teacher-filter-class').addEventListener('change', () => {
-            renderTeacherTable();
-        });
         document.getElementById('btn-close-teacher').addEventListener('click', () => {
             document.getElementById('teacher-modal').classList.add('hidden');
         });
-        document.getElementById('btn-export-csv').addEventListener('click', () => {
-            if (liveStudentRecords.length === 0) {
-                showToast('Tiada rekod pelajar untuk dimuat turun.', 'warn');
-                return;
-            }
-            const headers = ['Nama Pelajar', 'Nama Sekolah', 'Peratus', 'Misi Selesai', 'Misi 1.1', 'Misi 1.2/1.5', 'Misi 2.2A', 'Misi 2.2B', 'Misi 3.2', 'Ganjaran Guru', 'Tempoh (Saat)', 'Masa Kemas Kini'];
-            const rows = liveStudentRecords.map(r => [
-                `"${r.nama}"`, `"${r.kelas}"`, r.peratus, `"${r.misiSelesai}"`, r.m1, r.m2, r.m3, r.m4, r.m5, `"${r.reward || '-'}"`, r.masaSaat, `"${r.timestamp}"`
-            ].join(','));
-            const csvContent = 'data:text/csv;charset=utf-8,' + [headers.join(','), ...rows].join('\n');
-            const link = document.createElement('a');
-            link.setAttribute('href', encodeURI(csvContent));
-            link.setAttribute('download', `Laporan_Misi_Siber_SK4_${new Date().toISOString().slice(0,10)}.csv`);
-            document.body.appendChild(link);
-            link.click();
-            link.remove();
-            showToast('Fail laporan CSV berjaya dimuat turun!', 'success');
-        });
-
-        document.getElementById('btn-guide').addEventListener('click', () => {
-            document.getElementById('guide-modal').classList.remove('hidden');
-        });
-        document.getElementById('btn-close-guide').addEventListener('click', () => {
-            document.getElementById('guide-modal').classList.add('hidden');
-        });
+        document.getElementById('teacher-filter-class').addEventListener('change', renderTeacherTable);
+        document.getElementById('btn-export-csv').addEventListener('click', exportRecordsToCSV);
 
         document.getElementById('btn-victory-close').addEventListener('click', () => {
             document.getElementById('victory-modal').classList.add('hidden');
+            state.modalOpen = false;
         });
         document.getElementById('btn-victory-panel').addEventListener('click', () => {
             document.getElementById('victory-modal').classList.add('hidden');
+            state.modalOpen = false;
             renderTeacherTable();
             document.getElementById('teacher-modal').classList.remove('hidden');
         });
 
-        window.onload = function () {
+        // --- GELUNG UTAMA PERMAINAN (60 FPS) ---
+        let lastTime = 0;
+        function gameLoop(timestamp) {
+            const dt = Math.min(0.05, (timestamp - lastTime) / 1000);
+            lastTime = timestamp;
+            updateGame(dt);
+            renderGame(timestamp);
+            requestAnimationFrame(gameLoop);
+        }
+
+        window.onload = () => {
             resizeCanvas();
             updateHUD();
             initRealtimeDatabase();
-            requestAnimationFrame(gameLoop);
+            requestAnimationFrame((ts) => {
+                lastTime = ts;
+                gameLoop(ts);
+            });
         };
     </script>
 </body>
