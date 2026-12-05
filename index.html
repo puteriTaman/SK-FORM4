@@ -333,8 +333,15 @@
         import { getFirestore, doc, setDoc, updateDoc, collection, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
 
         // --- KONFIGURASI PANGKALAN DATA MASA NYATA (MULTI-USER CONCURRENT) ---
-        // Jika dihoskan di GitHub Pages untuk ramai murid serentak, tampal objek firebaseConfig projek anda di bawah:
-        const MANUAL_FIREBASE_CONFIG = null;
+        // Konfigurasi projek Firebase anda telah dimasukkan untuk sambungan pangkalan data masa nyata:
+        const MANUAL_FIREBASE_CONFIG = {
+            apiKey: "AIzaSyCr5kQ_H3ajdEJT-jMld1Q72zM_ybtcQc8",
+            authDomain: "misi-siber-sk4.firebaseapp.com",
+            projectId: "misi-siber-sk4",
+            storageBucket: "misi-siber-sk4.firebasestorage.app",
+            messagingSenderId: "986694226073",
+            appId: "1:986694226073:web:da0f5a7df1f682a909e808"
+        };
 
         const appId = typeof __app_id !== 'undefined' ? __app_id : 'misi-siber-sk-t4';
         const firebaseConfig = typeof __firebase_config !== 'undefined'
