@@ -327,6 +327,48 @@
         </div>
     </div>
 
+    <!-- MODAL TAMAT PERMAINAN (TAHNIAH & REKOD MASA) -->
+    <div id="victory-modal" class="hidden fixed inset-0 z-50 bg-slate-950/95 backdrop-blur-lg flex items-center justify-center p-4">
+        <div class="bg-slate-900 cyber-border rounded-2xl max-w-lg w-full p-6 sm:p-8 text-center space-y-5 shadow-2xl">
+            <div class="w-20 h-20 mx-auto rounded-full bg-emerald-500/20 border-2 border-emerald-400 flex items-center justify-center text-4xl shadow-lg animate-bounce">
+                👑
+            </div>
+            <div class="space-y-2">
+                <span class="px-3 py-1 rounded-full bg-emerald-500/20 border border-emerald-400/50 text-emerald-300 font-cyber text-xs font-bold uppercase tracking-wider">
+                    SEMUA SISTEM DIPULIHKAN • PERMAINAN TAMAT
+                </span>
+                <h2 class="font-cyber font-bold text-2xl sm:text-3xl text-white">TAHNIAH!</h2>
+                <p id="victory-student-msg" class="text-sm sm:text-base text-slate-200 font-medium">
+                    Anda telah berjaya menyelesaikan semua misi Sains Komputer Tingkatan 4!
+                </p>
+            </div>
+
+            <div class="bg-slate-950/90 border border-slate-800 rounded-xl p-4 grid grid-cols-2 gap-3 text-center">
+                <div class="p-2.5 rounded-lg bg-slate-900 border border-slate-800">
+                    <div class="text-[11px] text-slate-400">Jumlah Masa Menjawab</div>
+                    <div id="victory-time-taken" class="font-cyber font-bold text-xl text-sky-300 mt-0.5">0 saat</div>
+                </div>
+                <div class="p-2.5 rounded-lg bg-slate-900 border border-slate-800">
+                    <div class="text-[11px] text-slate-400">Pencapaian & Pangkat</div>
+                    <div class="font-cyber font-bold text-base sm:text-lg text-emerald-400 mt-1">100% Arkitek Utama</div>
+                </div>
+            </div>
+
+            <p class="text-xs text-slate-400">
+                Rekod pencapaian dan catatan masa anda telah disimpan secara automatik ke pangkalan data untuk semakan guru.
+            </p>
+
+            <div class="flex flex-col sm:flex-row gap-2.5 pt-1">
+                <button id="btn-victory-close" class="flex-1 cyber-btn py-3 px-5 rounded-xl font-cyber font-bold text-white text-sm">
+                    🗺️ Teroka Peta Bebas
+                </button>
+                <button id="btn-victory-panel" class="py-3 px-4 rounded-xl bg-amber-950/80 hover:bg-amber-900 border border-amber-500/40 text-amber-300 font-cyber font-bold text-xs sm:text-sm">
+                    📊 Lihat Rekod
+                </button>
+            </div>
+        </div>
+    </div>
+
     <script type="module">
         import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
         import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
@@ -1154,6 +1196,38 @@
             if (!wasAlreadyDone) {
                 showToast(rewardMsg, 'success');
             }
+
+            const allCompleted = Object.values(state.completedMissions).every(Boolean);
+
+            // Tutup paparan cabaran secara automatik selepas 3 saat
+            setTimeout(() => {
+                if (state.modalOpen) {
+                    closeChallengeModal();
+                }
+                if (allCompleted && !wasAlreadyDone) {
+                    showVictoryScreen();
+                }
+            }, 3000);
+        }
+
+        function formatElapsedDuration(totalSeconds) {
+            const mins = Math.floor(totalSeconds / 60);
+            const secs = totalSeconds % 60;
+            if (mins > 0) {
+                return `${mins} minit ${secs} saat`;
+            }
+            return `${secs} saat`;
+        }
+
+        function showVictoryScreen() {
+            const elapsedSec = state.student.startTime
+                ? Math.max(1, Math.round((Date.now() - state.student.startTime) / 1000))
+                : 0;
+            document.getElementById('victory-student-msg').textContent =
+                `Tahniah ${state.student.name} (${state.student.className}), anda berjaya menyelesaikan keseluruhan permainan ini dan permainan telah tamat!`;
+            document.getElementById('victory-time-taken').textContent = formatElapsedDuration(elapsedSec);
+            SoundFX.success();
+            document.getElementById('victory-modal').classList.remove('hidden');
         }
 
         function loadMission1_Strategi() {
@@ -1682,6 +1756,15 @@
         });
         document.getElementById('btn-close-guide').addEventListener('click', () => {
             document.getElementById('guide-modal').classList.add('hidden');
+        });
+
+        document.getElementById('btn-victory-close').addEventListener('click', () => {
+            document.getElementById('victory-modal').classList.add('hidden');
+        });
+        document.getElementById('btn-victory-panel').addEventListener('click', () => {
+            document.getElementById('victory-modal').classList.add('hidden');
+            renderTeacherTable();
+            document.getElementById('teacher-modal').classList.remove('hidden');
         });
 
         window.onload = function () {
